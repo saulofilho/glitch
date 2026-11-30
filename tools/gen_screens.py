@@ -12,6 +12,7 @@ the page, filmed at 4 frames a second; the frame at the screen's time is saved 4
 Buttons (firmware/src/platform.c): OCT- 0, OCT+ 1, FX 2, SEL 3, ENV 4, LFO 5, EDIT 6, GLO 7, HOME 8, SAVE 9, ARP 10,
 SEQ 11, PLAY 12, REC 13. Encoders: SELECT 0, ALGORITHM 1, KNOB1-4 2..5, PRESETS 6 (enc 6 N: the N-th factory sound).
 """
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -57,7 +58,8 @@ def shoot(name):
     script = OUT / f"{name}.txt"
     ev = sorted([e for e in ev if e[0] < at + 300] + [(at, "probe")], key=lambda x: x[0])
     script.write_text("".join(f"{t} {e}\n" for t, e in ev) + f"{at + 300} end\n")
-    r = subprocess.run([str(BIN), str(OUT / name), str(script), "4"], check=True, capture_output=True, text=True)
+    r = subprocess.run([str(BIN), str(OUT / name), str(script), "4"], check=True, capture_output=True, text=True,
+                       env=dict(os.environ, GRIMM_THEME="3"))   # (GL!TCH's theme, GLITCH: host mode's default is GR!MM's EYE)
     page = r.stdout.split(" ui page ")[1].split()[0] if " ui page " in r.stdout else "?"
     im = Image.open(OUT / f"{name}-{at // 250:05d}.ppm").convert("RGB")
     for p in OUT.glob(f"{name}-*.ppm"):

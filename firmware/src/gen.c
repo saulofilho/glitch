@@ -14,7 +14,8 @@
  * generating or more: each its share of the voices, a new note replacing its own track's oldest (grimm.c gen_share).
  * While a track generates its pattern plays on unheard (its steps, ratchets and locks not played: seq.c), so it comes
  * back in time when it stops; GENERATE never writes into it. Its notes take the track's voices as a key's do (the
- * voice rule: none taken from another track). Nothing saved: at power-on all off, DRIFT, OCTAVE 0, RANGE 2. The main
+ * voice rule: none taken from another track). Saved with the project (V3.0: store.c gen_pk: the autosave, a slot, NEW = all off, DRIFT, OCTAVE 0, RANGE 2), as it was
+ * at power-on before. The main
  * loop sets gen_on, gen_md, gen_oc, gen_rg; the audio ISR plays (gen_hit: a note played, the PERFORM screen's flash). */
 
 enum { GM_DRIFT, GM_PULSE, GM_STORM, NGM };
@@ -66,14 +67,14 @@ static uint32_t gen_smp(uint32_t t)            /* (V2) a SAMPLE track: its loop 
     ms = ms * bpm * 2u / 1250u;                 /* (ms x BPM x 96 / 60000) */
     return ms > 65535u ? 65535u : ms;
 }
-static uint32_t gen_snap(uint32_t n, uint32_t lo, uint32_t hi)   /* n to the SCALE's nearest note within lo .. hi */
+static uint32_t gen_snap(uint32_t t, uint32_t n, uint32_t lo, uint32_t hi)   /* n to track t's SCALE's nearest note within lo .. hi */
 {
-    uint32_t m = sc_snap(n);
+    uint32_t m = sc_snap_t(t, n);
     if (m < lo)
-        for (m = lo; m < hi && !sc_in((int32_t)m); m++)
+        for (m = lo; m < hi && !sc_in_t(t, (int32_t)m); m++)
             ;
     if (m > hi)
-        for (m = hi; m > lo && !sc_in((int32_t)m); m--)
+        for (m = hi; m > lo && !sc_in_t(t, (int32_t)m); m--)
             ;
     return m;
 }
@@ -102,7 +103,7 @@ static void gen_tick(uint32_t t)                /* audio: a tick of track t */
     if (GM[m].walk && gen[t].last >= lo && gen[t].last <= hi)   /* (PULSE: a few semitones from its last note) */
         nt = (uint32_t)clamp((int32_t)gen[t].last + (int32_t)gen_rnd(2u * GM[m].walk + 1u) - (int32_t)GM[m].walk,
                              (int32_t)lo, (int32_t)hi);
-    nt = gen_snap(nt, lo, hi);                  /* (the SCALE's nearest note, in the range) */
+    nt = gen_snap(t, nt, lo, hi);               /* (the SCALE's nearest note, in the range) */
     gen[t].last = (uint8_t)nt;
     gen_vel = (uint8_t)(GM[m].vel_lo + gen_rnd(GM[m].vel_hi - GM[m].vel_lo + 1u));
     gen_atk = (uint8_t)(1u + GM[m].atk_lo + gen_rnd(GM[m].atk_hi - GM[m].atk_lo + 1u));

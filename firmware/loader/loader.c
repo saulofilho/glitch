@@ -18,6 +18,7 @@
 #include "fm1_sys.h"
 /* the loader may write the app area and erase update records; never the head */
 #define FL_RANGE_OK(off, n) (FL_IN(off, n, 0x4000u, 0x93000u) || FL_IN(off, n, 0x93000u, 0xFC000u))
+#define FL_RESTART_ON_STUCK 0                       /* (V3.0) it runs from RAM: a chip it had to reset fails the session (-4), the host resumes */
 #include "fm1_flash.h"
 #include "../src/libc.c"
 #include "../src/usb.c"
@@ -71,7 +72,7 @@ static void ldr_record_clear(void)
 {
     fm1_updata_parm_clear();                        /* CRC 0: the SPL ignores it on a warm reset */
 }
-static int ldr_flash_known(void) { return FL_JEDEC_OK(fl_jedec_ram()); }   /* as the app (project.c) */
+static int ldr_flash_known(void) { return fl_chip_ok(); }   /* as the app (flash_store.c): either chip, FL_JEDEC_OK */
 static void ldr_progress(uint32_t done, uint32_t total) { (void)done; (void)total; ldr_poll(); }
 #include "ldr_core.c"
 

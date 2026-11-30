@@ -94,7 +94,7 @@ def host(name, events, end_ms, out):
     script = out / f"{name}.txt"
     script.write_text("".join(f"{t} {e}\n" for t, e in sorted(events, key=lambda x: x[0])) + f"{end_ms} end\n")
     subprocess.run([str(BIN), str(out / name), str(script)], check=True, capture_output=True,
-                   env=dict(os.environ, GRIMM_MASTER="1022"))
+                   env=dict(os.environ, GRIMM_MASTER="1022", GRIMM_THEME="3"))
     with wave.open(str(out / f"{name}.wav")) as w:
         return w.getnchannels(), w.readframes(w.getnframes())
 
@@ -190,7 +190,7 @@ def render_sources(out, ff, sounds):
         script = out / f"{name}.txt"
         script.write_text("".join(f"{t} {e}\n" for t, e in sorted(ev, key=lambda x: x[0])) + f"{end} end\n")
         r = subprocess.run([str(BIN), str(out / name), str(script)], check=True, capture_output=True, text=True,
-                           env=dict(os.environ, GRIMM_MASTER="1022"))
+                           env=dict(os.environ, GRIMM_MASTER="1022", GRIMM_THEME="3"))
         got = r.stdout.split(" snd1 ")[1].split(" mix ")[0].strip() if " snd1 " in r.stdout else ""
         eng = r.stdout.split(" eng ")[1].split()[0] if " eng " in r.stdout else "?"
         if snd and got != snd:

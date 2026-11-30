@@ -5,6 +5,8 @@
  *   chord_notes: the notes a chord on a note is (its CHORD TYPE, then its VOICING). SCALE: the triad of the scale on the
  *                note (the scale's 1st, 3rd and 5th from it: in key); SCALE OFF: MIN
  *   chord_name:  "Cm7", "D#dim", a scale's odd triad by its notes ("C-F-A#")
+ *   (V3.0) MODE: MIX, every track follows the main ROOT / SCALE; SOLO, every track its own (sc_rt(t), sc_st(t): the ROOT and SCALE track t's notes
+ *   follow; a track's with none of its own yet is the main's); sc_snap_t(t, n) the snap for a track. A track free of the scale: SOLO, its SCALE OFF, chord mode off
  * The main loop and the audio ISR (note_on) both call these: no state of their own. */
 
 enum { CH_SCALE, CH_MIN, CH_MAJ, CH_SUS2, CH_SUS4, CH_FIFTH, CH_MIN7, CH_MAJ7, CH_DIM, CH_ADD9, CH_CLUSTER, NCHORD };
@@ -12,14 +14,14 @@ enum { VC_CLOSE, VC_OPEN, VC_SPREAD, VC_OCT, VC_DROP, NVOICING };
 #define NSCALE 16                               /* 0..15: a project stores the scale in 4 bits */
 #define CH_MAX 5u                               /* a chord's notes at most (4, and +OCT's) */
 static const uint16_t SC_MASK[NSCALE] = {       /* bit i: i semitones over ROOT in the scale.
-                                                 * 1 stays aeolian (natural minor, 0x5AD). 10 and 11 are Iwato and
-                                                 * whole tone. 14 Insen, 15 Hirajoshi. Cyber Dorian is dorian. */
+                                                 * GR!MM's, but 10 and 11: Iwato and whole tone (GR!MM: Hungarian
+                                                 * minor, double harmonic); (GL!TCH) 14 Insen, 15 Hirajoshi */
     0xFFF, 0x5AD, 0xAB5, 0x6AD, 0x5AB, 0xAD5, 0x6B5, 0x56B, 0x9AD, 0x5B3, 0x463, 0x555, 0x4A9, 0x295, 0x4A3, 0x18D};
-static const char *const SC_NAME[NSCALE] = {"CHROMATIC", "AEOLIAN", "MAJOR", "CYBER DORIAN", "PHRYGIAN", "LYDIAN",
+static const char *const SC_NAME[NSCALE] = {"CHROMATIC", "NATURAL MINOR", "MAJOR", "DORIAN", "PHRYGIAN", "LYDIAN",
     "MIXOLYDIAN", "LOCRIAN", "HARMONIC MINOR", "PHRYGIAN DOMINANT", "IWATO", "WHOLE TONE",
-    "NOIR PENTATONIC", "MAJOR PENTATONIC", "INSEN", "HIRAJOSHI"};
-static const char *const SC_SHORT[NSCALE] = {"OFF", "AEOLN", "MAJOR", "CYDOR", "PHRYG", "LYDIAN", "MIXO", "LOCRIA",
-                                             "HARMIN", "PHRDOM", "IWATO", "WHOLE", "NOIR5", "MAJPEN", "INSEN",
+    "MINOR PENTATONIC", "MAJOR PENTATONIC", "INSEN", "HIRAJOSHI"};
+static const char *const SC_SHORT[NSCALE] = {"OFF", "MINOR", "MAJOR", "DORIAN", "PHRYG", "LYDIAN", "MIXO", "LOCRIA",
+                                             "HARMIN", "PHRDOM", "IWATO", "WHOLE", "MINPEN", "MAJPEN", "INSEN",
                                              "HIRAJO"};   /* (slabs: 6 characters) */
 _Static_assert(NSCALE <= 16, "a project stores SCALE in 4 bits");
 static const char *const SC_NOTE[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -30,34 +32,52 @@ static const uint8_t CH_IV[NCHORD][5] = {       /* its notes' count, then their 
     {3, 0, 3, 7}, {3, 0, 3, 7}, {3, 0, 4, 7}, {3, 0, 2, 7}, {3, 0, 5, 7}, {2, 0, 7}, {4, 0, 3, 7, 10}, {4, 0, 4, 7, 11},
     {3, 0, 3, 6}, {4, 0, 4, 7, 14}, {3, 0, 2, 3}};
 static const char *const VC_NAME[NVOICING] = {"CLOSE", "OPEN", "SPREAD", "+OCT", "DROP"};
-static volatile int32_t sc_root, sc_scale;      /* SCALE: ROOT (C .. B), SCALE (0: OFF) */
+static volatile int32_t sc_root, sc_scale;      /* SCALE: the main ROOT (C .. B), SCALE (0: OFF) */
+static volatile int32_t sc_mode;                /* (V3.0) SCALE page's MODE: 0 MIX (every track follows the main ROOT / SCALE), 1 SOLO (every track its own:
+                                                 * trk[t].sc_or / sc_os, once it has one: sc_has; saved in the working project only, as the main ones) */
 
-static int sc_in(int32_t n)                     /* note n (from 0) in the scale */
+static int32_t sc_rt(uint32_t t)                /* (V3.0) the ROOT track t's notes follow: its own (SOLO, a track that has one), else the main */
 {
-    return SC_MASK[clamp(sc_scale, 0, NSCALE - 1)] >> ((uint32_t)(n + 132 - clamp(sc_root, 0, 11)) % 12u) & 1u;
+    return clamp(sc_mode && trk[t].sc_has ? trk[t].sc_or : sc_root, 0, 11);
 }
-static uint32_t sc_snap(uint32_t n)
+static int32_t sc_st(uint32_t t)                /* .. and its SCALE */
+{
+    return clamp(sc_mode && trk[t].sc_has ? trk[t].sc_os : sc_scale, 0, NSCALE - 1);
+}
+static int sc_in_rs(int32_t n, int32_t root, int32_t scale)   /* note n (from 0) in the scale */
+{
+    return SC_MASK[clamp(scale, 0, NSCALE - 1)] >> ((uint32_t)(n + 132 - clamp(root, 0, 11)) % 12u) & 1u;
+}
+static int sc_in_t(uint32_t t, int32_t n)       /* .. in the scale of track t */
+{
+    return sc_in_rs(n, sc_rt(t), sc_st(t));
+}
+static uint32_t sc_snap_rs(uint32_t n, int32_t root, int32_t scale)
 {
     int32_t d, m = (int32_t)n;
-    if (sc_scale <= 0) return n;
+    if (scale <= 0) return n;
     for (d = 0; d < 12; d++) {
-        if (m - d >= 0 && sc_in(m - d)) return (uint32_t)(m - d);
-        if (m + d <= 127 && sc_in(m + d)) return (uint32_t)(m + d);
+        if (m - d >= 0 && sc_in_rs(m - d, root, scale)) return (uint32_t)(m - d);
+        if (m + d <= 127 && sc_in_rs(m + d, root, scale)) return (uint32_t)(m + d);
     }
     return n;
 }
-static int32_t sc_up(int32_t n, uint32_t k)     /* the k-th note of the scale over n */
+static uint32_t sc_snap_t(uint32_t t, uint32_t n)   /* (V3.0) track t's note n: snapped to its scale */
+{
+    return sc_snap_rs(n, sc_rt(t), sc_st(t));
+}
+static int32_t sc_up_rs(int32_t n, uint32_t k, int32_t root, int32_t scale)   /* the k-th note of the scale over n */
 {
     for (; k; k--)
-        do n++; while (!sc_in(n));
+        do n++; while (!sc_in_rs(n, root, scale));
     return n;
 }
-static int32_t sc_walk(int32_t n, int32_t d)    /* GRID's NOTE d notes of the scale on (0 OFF; under the lowest: OFF) */
+static int32_t sc_walk_t(uint32_t t, int32_t n, int32_t d)   /* GRID's NOTE d notes of track t's scale on (0 OFF; under the lowest: OFF) */
 {
-    int32_t s = d > 0 ? 1 : -1, m;
-    if (!n) return d > 0 ? (int32_t)sc_snap(60u) : 0;
+    int32_t s = d > 0 ? 1 : -1, m, root = sc_rt(t), scale = sc_st(t);
+    if (!n) return d > 0 ? (int32_t)sc_snap_rs(60u, root, scale) : 0;
     for (; d; d -= s) {
-        for (m = n + s; m >= 1 && m <= 127 && !sc_in(m); m += s)
+        for (m = n + s; m >= 1 && m <= 127 && !sc_in_rs(m, root, scale); m += s)
             ;
         if (m < 1) return 0;
         if (m > 127) break;
@@ -65,15 +85,15 @@ static int32_t sc_walk(int32_t n, int32_t d)    /* GRID's NOTE d notes of the sc
     }
     return n;
 }
-static uint32_t chord_notes_tv(int32_t ty, int32_t vo, uint32_t note, uint8_t *out)   /* CHORD TYPE ty, VOICING vo on
-                                                 * note: its notes (0..127, at most CH_MAX) */
+static uint32_t chord_notes_tv(uint32_t t, int32_t ty, int32_t vo, uint32_t note, uint8_t *out)   /* CHORD TYPE ty, VOICING vo on
+                                                 * note, in track t's scale (SCALE): its notes (0..127, at most CH_MAX) */
 {
-    int32_t n[CH_MAX], c, i, r = (int32_t)(note & 127u);
+    int32_t n[CH_MAX], c, i, r = (int32_t)(note & 127u), root = sc_rt(t), scale = sc_st(t);
     ty = clamp(ty, 0, NCHORD - 1);
     uint32_t k = 0;
-    if (ty == CH_SCALE && sc_scale > 0) {       /* the scale's triad on it (a note off the scale: as its nearest's) */
-        int32_t s = (int32_t)sc_snap(note);
-        n[0] = r, n[1] = r + sc_up(s, 2) - s, n[2] = r + sc_up(s, 4) - s, c = 3;
+    if (ty == CH_SCALE && scale > 0) {          /* the scale's triad on it (a note off the scale: as its nearest's) */
+        int32_t s = (int32_t)sc_snap_rs(note, root, scale);
+        n[0] = r, n[1] = r + sc_up_rs(s, 2, root, scale) - s, n[2] = r + sc_up_rs(s, 4, root, scale) - s, c = 3;
     } else
         for (c = 0; c < CH_IV[ty][0]; c++) n[c] = r + CH_IV[ty][1 + c];
     switch (clamp(vo, 0, NVOICING - 1)) {
@@ -92,21 +112,21 @@ static uint32_t chord_notes_tv(int32_t ty, int32_t vo, uint32_t note, uint8_t *o
 }
 static uint32_t chord_notes(uint32_t t, uint32_t note, uint8_t *out)   /* track t's chord on note */
 {
-    return chord_notes_tv(trk[t].ch_type, trk[t].ch_voice, note, out);
+    return chord_notes_tv(t, trk[t].ch_type, trk[t].ch_voice, note, out);
 }
 static uint32_t chord_step(uint32_t t)          /* a chord step's byte: track t's chord now (0x80, VOICING << 4, TYPE) */
 {
     return 0x80u | (uint32_t)clamp(trk[t].ch_voice, 0, NVOICING - 1) << 4 | (uint32_t)clamp(trk[t].ch_type, 0, NCHORD - 1);
 }
-static char *chord_name_tv(int32_t ty, uint32_t note, char *s)   /* CHORD TYPE ty's name on note: "Cm7" */
+static char *chord_name_tv(uint32_t t, int32_t ty, uint32_t note, char *s)   /* CHORD TYPE ty's name on note, in track t's scale: "Cm7" */
 {
     static const uint8_t TRI[6][2] = {{3, 7}, {4, 7}, {3, 6}, {4, 8}, {2, 7}, {5, 7}};
     static const char *const TRI_SUF[6] = {"m", "", "dim", "aug", "sus2", "sus4"};
-    int32_t i;
+    int32_t i, root = sc_rt(t), scale = sc_st(t);
     ty = clamp(ty, 0, NCHORD - 1);
     s = put_s(s, SC_NOTE[note % 12u]);
-    if (ty == CH_SCALE && sc_scale > 0) {
-        int32_t r = (int32_t)sc_snap(note), a = sc_up(r, 2) - r, b = sc_up(r, 4) - r;
+    if (ty == CH_SCALE && scale > 0) {
+        int32_t r = (int32_t)sc_snap_rs(note, root, scale), a = sc_up_rs(r, 2, root, scale) - r, b = sc_up_rs(r, 4, root, scale) - r;
         for (i = 0; i < 6; i++)
             if (TRI[i][0] == a && TRI[i][1] == b) return put_s(s, TRI_SUF[i]);
         s = put_s(put_s(s, "-"), SC_NOTE[(note + (uint32_t)a) % 12u]);   /* (a triad without a name: its notes) */
@@ -114,4 +134,4 @@ static char *chord_name_tv(int32_t ty, uint32_t note, char *s)   /* CHORD TYPE t
     }
     return put_s(s, CH_SUF[ty]);
 }
-static char *chord_name(uint32_t t, uint32_t note, char *s) { return chord_name_tv(trk[t].ch_type, note, s); }
+static char *chord_name(uint32_t t, uint32_t note, char *s) { return chord_name_tv(t, trk[t].ch_type, note, s); }

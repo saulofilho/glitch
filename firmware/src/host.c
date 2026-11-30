@@ -47,17 +47,66 @@ static uint32_t fm1_ticks(void)                 /* 24 MHz, as the FM-1's TIMER4:
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint32_t)ts.tv_sec * 24000000u + (uint32_t)ts.tv_nsec / 1000u * 24u;
 }
-static void fm1_led_key(uint32_t id, int on) { (void)id; (void)on; }
+static uint32_t host_led_btn_lit, host_led_btn_bl, host_bl_t0, host_sel_was = 9u;   /* (V3.0, tests/chord_led_test.py: the buttons' LEDs lit; the
+                                                 * blink asked for, bit = BTN_ id, and when its phase began) */
+static uint32_t host_blink_keys, host_key_chg;   /* (V3.0 item 6, tests/keylights_test.py: the keys that blink asked for; the writes that changed a key's light or
+                                                 * its blink: with nothing pressed they stay still, a flicker would count) */
+static uint32_t host_led_keys;                  /* (V3.0, tests/click_test.py: the keys' LEDs lit, bit k = key k, as the browser build's web_led_key) */
+static void host_sel_log(void)                  /* SEL as the panel shows it: lit, or blinking and in its lit half (hal/fm1_input.h: the tick keeps the
+                                                 * phase, FM1_BLINK_MS = 800 here too): each change, "led SEL 0 / 1" */
+{
+    uint32_t s = (host_led_btn_lit >> 3 & 1u) || ((host_led_btn_bl >> 3 & 1u) && ((fm1_ms - host_bl_t0) / 800u & 1u) == 0u);
+    if (s != host_sel_was && getenv("GRIMM_LED_LOG")) printf("%6u ms  led SEL %u\n", fm1_ms, s);
+    host_sel_was = s;
+}
+static void fm1_led_key(uint32_t id, int on)
+{
+    uint32_t was = host_led_keys, wl = host_led_btn_lit;
+    if (id < 14u) {
+        host_led_btn_lit = on ? host_led_btn_lit | 1u << id : host_led_btn_lit & ~(1u << id);
+        if (id == 3u && (wl ^ host_led_btn_lit) & 8u && getenv("GRIMM_LED_LOG"))   /* (tests/chord_led_test.py: SEL's lit layer, every write that
+                                                 * changes it: the scan interrupt reads it at any time) */
+            printf("%6u ms  led SELLIT %u\n", fm1_ms, host_led_btn_lit >> 3 & 1u);
+        if (id == 3u) host_sel_log();
+        if (id == 2u && (wl ^ host_led_btn_lit) & 4u && getenv("GRIMM_LED_LOG"))   /* (V3.0, tests/fxlock_test.py: FX's lit layer, each change) */
+            printf("%6u ms  led FXLIT %u\n", fm1_ms, host_led_btn_lit >> 2 & 1u);
+        return;
+    }
+    if (id >= 14u) host_led_keys = on ? host_led_keys | 1u << (id - 14u) : host_led_keys & ~(1u << (id - 14u));
+    host_key_chg += id >= 14u && host_led_keys != was;
+    if (id == 15u && (was ^ host_led_keys) & 2u && getenv("GRIMM_LED_LOG"))   /* (tests/click_test.py: F#3's light, each change) */
+        printf("%6u ms  led F#3 %u\n", fm1_ms, host_led_keys >> 1 & 1u);
+}
+static void fm1_led_blink_key(uint32_t id, int on)   /* (hal/fm1_input.h: the blink of a LED, kept by the tick; here by the clock) */
+{
+    uint32_t wb = host_led_btn_bl, wk = host_blink_keys;
+    if (id >= 14u) {                            /* (V3.0 item 6: a key's blink asked for) */
+        if (id >= 14u + 27u) return;
+        if (on && !(host_led_btn_bl | host_blink_keys)) host_bl_t0 = fm1_ms;
+        host_blink_keys = on ? host_blink_keys | 1u << (id - 14u) : host_blink_keys & ~(1u << (id - 14u));
+        host_key_chg += host_blink_keys != wk;
+        return;
+    }
+    if (on && !(host_led_btn_bl | host_blink_keys)) host_bl_t0 = fm1_ms;   /* (the first to blink: it starts lit) */
+    host_led_btn_bl = on ? host_led_btn_bl | 1u << id : host_led_btn_bl & ~(1u << id);
+    if (id == 2u && (wb ^ host_led_btn_bl) & 4u && getenv("GRIMM_LED_LOG"))   /* (V3.0, tests/fxlock_test.py: FX's blink asked for, each change) */
+        printf("%6u ms  led FXBL %u\n", fm1_ms, host_led_btn_bl >> 2 & 1u);
+    if (id == 3u && (wb ^ host_led_btn_bl) & 8u && getenv("GRIMM_LED_LOG"))   /* (tests/chord_led_test.py: SEL's blink asked for, each change) */
+        printf("%6u ms  led SELBL %u\n", fm1_ms, host_led_btn_bl >> 3 & 1u);
+    if (id == 3u) host_sel_log();
+}
 static void fm1_led_glow(uint32_t id, int on) { (void)id; (void)on; }
 
 /* the screen: 240 x 240 RGB565, as the ST7789 gets it (gfx.c sends the bytes swapped) */
 static uint16_t fb[240 * 240];
 static void lcd_sync(void) {}
 static uint32_t host_dark;                      /* (SCREEN OFF: the backlight off) */
+static uint32_t host_lcd_px;                    /* (V3.0, tests/levels_test.py: the pixels sent to the screen so far) */
 static void lcd_light(int on) { host_dark = !on; }
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     uint32_t i, j;
+    host_lcd_px += w * h;
     for (j = y; j < y + h && j < 240u; j++)
         for (i = x; i < x + w && i < 240u; i++)
             fb[j * 240u + i] = c;
@@ -65,6 +114,7 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)
 {
     uint32_t i, j;
+    host_lcd_px += w * h;
     for (j = 0; j < h; j++)
         for (i = 0; i < w; i++)
             if (x + i < 240u && y + j < 240u) {
@@ -81,6 +131,23 @@ static int settings_load(void *p, uint32_t n)
 {
     if (host_store[0] != 1 || n > 256u || n != (host_store[1] | (uint32_t)host_store[2] << 8)) return -1;
     memcpy(p, host_store + 4, n);
+    return 0;
+}
+/* (V3.0) the generative slots (flash_store.c's gsl_*): in RAM here, kept between two runs in a file: GRIMM_GEN_OUT written at every save, GRIMM_GEN_IN read at power-on (tests/gensave_test.py) */
+#define GSL_LEN 20u
+static uint8_t gsl_rec[GSL_LEN];
+static void gsl_load(void)
+{
+    FILE *f = getenv("GRIMM_GEN_IN") ? fopen(getenv("GRIMM_GEN_IN"), "rb") : 0;
+    if (!f) return;
+    if (fread(gsl_rec, 1, GSL_LEN, f) != GSL_LEN || gsl_rec[0] > 15u) memset(gsl_rec, 0, GSL_LEN);
+    fclose(f);
+}
+static int gsl_save(void)
+{
+    FILE *f = getenv("GRIMM_GEN_OUT") ? fopen(getenv("GRIMM_GEN_OUT"), "wb") : 0;
+    if (f) fwrite(gsl_rec, 1, GSL_LEN, f), fclose(f);
+    printf("%6u ms  generative slots saved (%u in use)\n", fm1_ms, (unsigned)__builtin_popcount(gsl_rec[0]));
     return 0;
 }
 static int settings_save(const void *p, uint32_t n)
@@ -113,7 +180,7 @@ static uint32_t midi_room(void) { return 64u; }
 static uint32_t usb_drops(void) { return 0u; }   /* (rc9: no USB audio here) */
 static uint32_t host_rec_from = 1, host_rec_to;   /* (GRIMM_USB_REC=FROM,TO: a computer reads the USB audio from FROM to TO ms) */
 static int usb_recording(void) { return fm1_ms >= host_rec_from && fm1_ms < host_rec_to; }
-#define HL_N 25u                                /* (rc11: the health values: none here) */
+#define HL_N 53u                                /* (rc11: the health values: none here) */
 static void hl_read(uint32_t *v) { uint32_t k; for (k = 0; k < HL_N; k++) v[k] = 0; }
 static void hl_clear(void) {}
 #ifdef GRIMM_STRESS                             /* (the stress test: a battery going round its levels, 4 s a step) */
@@ -147,9 +214,11 @@ static int sample_flash_write(uint32_t off, const void *p, uint32_t n)   /* NOR:
     for (i = 0; i < n; i++) fake_flash[off + i] &= s[i];
     return 0;
 }
+#include "fl_blank.h"
 /* GR!MM: the save sectors (store.c), here RAM, erased at the start: nothing saved */
 #define SAVE_NSECT 6u
 static uint8_t fake_save[SAVE_NSECT][4096];
+static uint32_t host_pg_prog, host_pg_skip;     /* (V3.0, tests/savequiet_test.py: the save pages programmed, the blank ones skipped) */
 static const uint8_t *save_flash(uint32_t i)
 {
     static int init;
@@ -172,13 +241,20 @@ static int save_flash_write(uint32_t i, uint32_t off, const void *p, uint32_t n)
     uint32_t k;
     if (i >= SAVE_NSECT || off >= 4096u || n > 4096u - off) return -8;
     (void)save_flash(0);
+    for (k = 0; k < n;) {                       /* (V3.0: a page at a time, as flash_store.c: one that is all 0xFF is not programmed) */
+        uint32_t c = 256u - ((off + k) & 0xFFu);
+        if (c > n - k) c = n - k;
+        host_pg_prog += !fl_blank(s + k, c), host_pg_skip += fl_blank(s + k, c);
+        k += c;
+    }
     for (k = 0; k < n; k++) fake_save[i][off + k] &= s[k];
     return 0;
 }
-#ifdef GRIMM_STRESS                             /* (the stress test: a frame put in host_sx as from USB; the replies) */
-static uint8_t host_sx[640];
+static uint8_t host_sx[640];                    /* a frame put here as from USB (the stress test; V3.0: a script's "sx" line) */
 static uint32_t host_sx_n, host_sx_ready;
+#ifdef GRIMM_STRESS
 static void stress_sysex_out(const uint8_t *p, uint32_t n);
+#endif
 static int sysex_get(const uint8_t **p, uint32_t *n)
 {
     if (!host_sx_ready || !host_sx_n || host_sx[0] != 0x7Du) return 0;
@@ -186,11 +262,17 @@ static int sysex_get(const uint8_t **p, uint32_t *n)
     return 1;
 }
 static void sysex_done(void) { host_sx_ready = 0; }
+#ifdef GRIMM_STRESS
 static int sysex_send(const uint8_t *p, uint32_t n) { stress_sysex_out(p, n); return 0; }
 #else
-static int sysex_get(const uint8_t **p, uint32_t *n) { (void)p; (void)n; return 0; }
-static void sysex_done(void) {}
-static int sysex_send(const uint8_t *p, uint32_t n) { (void)p; (void)n; return 0; }
+static int sysex_send(const uint8_t *p, uint32_t n)   /* (V3.0, tests/song_test.py: a reply as a line of hex bytes) */
+{
+    uint32_t i;
+    printf("%6u ms  sysex out", fm1_ms);
+    for (i = 0; i < n; i++) printf(" %02X", p[i]);
+    printf("\n");
+    return 0;
+}
 #endif
 
 static void app_audio(int32_t *out, uint32_t n);
@@ -209,8 +291,12 @@ static void app_main(void);
  * T for MS ms, each at its exact time; BPMx10 0: none from T), "T probe" (the clock's and the sequencer's state out:
  * firmware/src/probe.c) */
 typedef struct { uint32_t t, keys; int btn; uint8_t st, d1, d2; int enc, steps, kind, src; uint32_t a, b; } host_ev_t;
-enum { HK_PLAIN, HK_CLOCK, HK_PROBE };          /* (kind) */
+enum { HK_PLAIN, HK_CLOCK, HK_PROBE, HK_SX, HK_WORK, HK_PAGE, HK_PRIM, HK_THEME, HK_SHOT };    /* (kind; V3.0: HK_SX, "T sx BYTE ..": an editor frame in, as from USB; the bytes after F0, in hex; HK_WORK, "T work FILE": a working
+                                                 * project (the editor protocol's object 9) loaded as the autosave loads it) */
+static uint8_t host_sxpool[65536];
+static uint32_t host_sxpool_n;
 static void host_probe(void);                   /* (firmware/src/probe.c) */
+static void host_work_in(const uint8_t *p, uint32_t n);   /* (firmware/src/compat.c) */
 #define CHORD1 (1u << 7 | 1u << 11 | 1u << 14)                  /* C E G (C4 .. G4 at OCTAVE +0) */
 #define CHORD2 (1u << 2 | 1u << 5 | 1u << 9)                   /* G Bb D (G3 .. D4) */
 #define DOWN 0x100                                              /* btn: held from now (a btn alone: a tap, 1 ms) */
@@ -242,7 +328,8 @@ static const host_ev_t SCRIPT0[] = {
     {800, CHORD2, -1, 0, 0, 0, 0, 0},                           /* T2: G3 Bb3 D4 (SAMPLE) */
     {900, 0, -1, 0, 0, 0, 0, 0},
     {2000, 0, BTN_HOME, 0, 0, 0, 0, 0},                         /* HOME: MIXER 2 */
-    {2010, 0, BTN_HOME, 0, 0, 0, 0, 0},                         /* HOME: HOME */
+    {2010, 0, BTN_HOME, 0, 0, 0, 0, 0},                         /* HOME: LEVELS (V3.0) */
+    {2020, 0, BTN_HOME, 0, 0, 0, 0, 0},                         /* HOME: HOME */
     {3000, 0, BTN_FX, 0, 0, 0, 0, 0},                           /* FX: TAPE */
     {4000, 0, BTN_FX, 0, 0, 0, 0, 0},                           /* FX: GRAIN */
     {5000, 0, DOWN | BTN_FX, 0, 0, 0, 0, 0},                    /* FX held .. */
@@ -255,6 +342,12 @@ static const host_ev_t SCRIPT0[] = {
     {7300, CHORD1, -1, 0, 0, 0, 0, 0},
     {7400, 0, -1, 0, 0, 0, 0, 0},
 };
+static uint32_t host_btext;                      /* (brutal.c br_ui_text: the texts of a borrowed EYE picture drawn in BRUTAL's fonts) */
+static uint32_t host_ptext;                      /* (ui.c ui_text: the pixfont texts drawn while BRUTAL is on) */
+static int host_boot_plain;                    /* (GRIMM_BOOT_PLAIN: EYE's boot screen without the stars and the bats: ui.c) */
+static volatile int host_prim;                  /* (a script's "prim": brutal.c's br_pic draws its demo of the polygon and line drawing) */
+static volatile int32_t host_theme_set = -1;  /* (a script's "theme N": grimm.c's main loop sets it) */
+static volatile int32_t host_page_set = -1;   /* (the page a script line asked for, -1 none: grimm.c's main loop takes it) */
 static const host_ev_t *script = SCRIPT0;
 static uint32_t script_n = sizeof SCRIPT0 / sizeof SCRIPT0[0], end_ms = 16000, frame_fps;
 static const uint32_t SHOT[] = {2500, 3500, 6000, 15500};   /* HOME; TAPE; GRAIN, FREEZE; the notes let go */
@@ -284,6 +377,36 @@ static void read_script(const char *path)
             sscanf(line, "%*u %*s %7s %u %u", s, &e.a, &e.b);
             e.kind = HK_CLOCK, e.src = s[0] == 't';
         } else if (!strcmp(what, "probe")) e.kind = HK_PROBE;
+        else if (!strcmp(what, "shot")) e.kind = HK_SHOT;   /* (V3.0 themes, tests/brutal_test.py: "T shot": the screen as it is, OUT-T.ppm) */
+        else if (!strcmp(what, "theme")) {      /* (V3.0 themes, tests/brutal_test.py: "T theme N": THEME N, as SYSTEM 3's knob or the editor sets it, whichever page is shown) */
+            sscanf(line, "%*u %*s %u", &e.a);
+            e.kind = HK_THEME;
+        }
+        else if (!strcmp(what, "glow")) {       /* (V3.0 themes, tests/minimal_test.py: "T glow N": GLOW N, as SYSTEM 3's knob sets it) */
+            sscanf(line, "%*u %*s %u", &e.a);
+            e.a |= 0x100u;
+            e.kind = HK_THEME;
+        }
+        else if (!strcmp(what, "prim")) e.kind = HK_PRIM;   /* (V3.0 themes, tests/theme_test.py: "T prim": BRUTAL's polygon and line demo in place of its pictures) */
+        else if (!strcmp(what, "page")) {       /* (V3.0 themes, tests/theme_test.py: "T page N": the page N shown, as the main loop takes it up) */
+            sscanf(line, "%*u %*s %u", &e.a);
+            e.kind = HK_PAGE;
+        }
+        else if (!strcmp(what, "work")) {
+            char path[200] = "";
+            sscanf(line, "%*u %*s %199s", path);
+            e.kind = HK_WORK, e.a = host_sxpool_n, e.b = (uint32_t)strlen(path);
+            if (host_sxpool_n + e.b < sizeof host_sxpool) memcpy(host_sxpool + host_sxpool_n, path, e.b), host_sxpool_n += e.b;
+        }
+        else if (!strcmp(what, "sx")) {
+            const char *q = line;
+            unsigned v;
+            int c = 0;
+            for (int sk = 0; sk < 2; sk++) { while (*q == ' ') q++; while (*q && *q != ' ') q++; }   /* (past T and "sx") */
+            e.kind = HK_SX, e.a = host_sxpool_n;
+            while (sscanf(q, " %x%n", &v, &c) == 1 && host_sxpool_n < sizeof host_sxpool) host_sxpool[host_sxpool_n++] = (uint8_t)v, q += c;
+            e.b = host_sxpool_n - e.a;
+        }
         else continue;
         ev[n++] = e;
     }
@@ -444,6 +567,28 @@ static void platform_poll(void)                 /* one call = one millisecond */
             hg.end = script[step].t + script[step].b, hg.src = (uint32_t)script[step].src;
         } else if (script[step].kind == HK_PROBE)
             host_probe();
+        else if (script[step].kind == HK_PAGE)
+            host_page_set = (int32_t)script[step].a;
+        else if (script[step].kind == HK_SHOT)
+            write_ppm(fm1_ms);
+        else if (script[step].kind == HK_PRIM)
+            host_prim = 1;
+        else if (script[step].kind == HK_THEME)
+            host_theme_set = (int32_t)script[step].a;
+        else if (script[step].kind == HK_WORK) {
+            char path[200] = "";
+            uint8_t buf[4096];
+            size_t n = 0;
+            FILE *wf;
+            memcpy(path, host_sxpool + script[step].a, script[step].b < 199u ? script[step].b : 199u);
+            if ((wf = fopen(path, "rb")) != 0) n = fread(buf, 1, sizeof buf, wf), fclose(wf);
+            else perror(path);
+            host_work_in(buf, (uint32_t)n);
+        }
+        else if (script[step].kind == HK_SX) {
+            host_sx_n = script[step].b < sizeof host_sx ? script[step].b : (uint32_t)sizeof host_sx;
+            memcpy(host_sx, host_sxpool + script[step].a, host_sx_n), host_sx_ready = 1;
+        }
         else if (script[step].st >= 0xF8u)      /* (realtime: the clock's ring, at its time) */
             rt_in_at(script[step].st, (uint32_t)script[step].src, rt_now());
         else if (script[step].st) {
@@ -522,6 +667,7 @@ static void platform_poll(void)                 /* one call = one millisecond */
 
 int main(int argc, char **argv)
 {
+    host_boot_plain = getenv("GRIMM_BOOT_PLAIN") != 0;
     if (argc > 1) host_out = argv[1];
     if (argc > 2) read_script(argv[2]);
     if (argc > 3) frame_fps = (uint32_t)atoi(argv[3]);

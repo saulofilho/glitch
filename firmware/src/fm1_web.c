@@ -61,6 +61,16 @@ static void fm1_led_key(uint32_t id, int on)
 }
 
 static void fm1_led_glow(uint32_t id, int on) { (void)id; (void)on; }   /* (the glow: not shown here) */
+static uint32_t web_blink_btn, web_blink_key, web_blink_t0;   /* (V3.0) the buttons and keys that blink (hal/fm1_input.h: the tick keeps the phase;
+                                                 * here the clock), and when it began */
+static void fm1_led_blink_key(uint32_t id, int on)
+{
+    uint32_t *m = id < 14u ? &web_blink_btn : &web_blink_key, bit = id < 14u ? id : id - 14u;
+    if (id >= 14u + 27u) return;
+    if (on && !(web_blink_btn | web_blink_key)) web_blink_t0 = fm1_ms;   /* (the first to blink: it starts lit) */
+    if (on) *m |= 1u << bit;
+    else *m &= ~(1u << bit);
+}
 
 /* ---- the screen: 240 x 240 RGB565, as host.c keeps it (gfx.c sends blits byte-swapped, as the ST7789 wants) */
 static uint16_t fb[240 * 240];
@@ -109,6 +119,12 @@ static int settings_save(const void *p, uint32_t n)
     return 0;
 }
 
+/* ---- (V3.0) the generative slots (flash_store.c's gsl_*): in RAM here, as the settings are not kept either beyond the page's own copy */
+#define GSL_LEN 20u
+static uint8_t gsl_rec[GSL_LEN];
+static void gsl_load(void) {}
+static int gsl_save(void) { return 0; }
+
 /* ---- MIDI: in from Web MIDI (web_midi), out nowhere; no MIDI clock here (GR!MM V2: platform.c's ring stays empty) */
 static uint32_t rt_now(void) { return 0; }
 static uint8_t mq[64][3];
@@ -124,7 +140,7 @@ static void midi_send(uint32_t st, uint32_t d1, uint32_t d2) { (void)st; (void)d
 static uint32_t midi_room(void) { return 64u; }
 static uint32_t usb_drops(void) { return 0u; }   /* (rc9: no USB audio here) */
 static int usb_recording(void) { return 0; }
-#define HL_N 25u                                /* (rc11: the health values: none here) */
+#define HL_N 53u                                /* (rc11: the health values: none here) */
 static void hl_read(uint32_t *v) { uint32_t k; for (k = 0; k < HL_N; k++) v[k] = 0; }
 static void hl_clear(void) {}
 static int32_t batt_raw(void) { return -1; }   /* (no battery in a browser: no icon) */
@@ -284,8 +300,8 @@ EXPORT void web_midi(uint32_t st, uint32_t d1, uint32_t d2)
 
 EXPORT uint16_t *web_fb(void) { return fb; }
 EXPORT uint32_t web_screen_draws(void) { return web_draws; }
-EXPORT uint32_t web_lit_buttons(void) { return web_led_btn; }
-EXPORT uint32_t web_lit_keys(void) { return web_led_key; }
+EXPORT uint32_t web_lit_buttons(void) { return web_led_btn | (((fm1_ms - web_blink_t0) / 800u & 1u) == 0u ? web_blink_btn : 0u); }   /* (+ the blinking ones, in their lit half) */
+EXPORT uint32_t web_lit_keys(void) { return web_led_key | (((fm1_ms - web_blink_t0) / 800u & 1u) == 0u ? web_blink_key : 0u); }
 EXPORT uint32_t web_now_ms(void) { return fm1_ms; }
 
 EXPORT uint8_t *web_settings(void) { return web_set; }
