@@ -120,6 +120,15 @@ static void host_probe(void)
                                                  * voices let go; the header's message, "_" for a space) */
         for (i = 0; hd_msg[i] && fm1_ms < hd_until; i++) putchar(hd_msg[i] == ' ' ? '_' : hd_msg[i]);
         if (!hd_msg[0] || fm1_ms >= hd_until) putchar('-');
+        {                                       /* (V3.0, tests/voices_test.py) the voices in use, the notes dropped, the notes that took another track's voice,
+                                                 * SYSTEM 2's VOICES row's text (spaces as "_") */
+            char vt[24];
+            const char *q = voices_text(vt) ? vt : "";
+            printf(" keyl %x %x %u nl %u an %u", host_led_keys, host_blink_keys, host_key_chg, nlat, arp[0].n);   /* (V3.0 item 6) the keys' lights
+                                                 * lit, the keys blinking, the writes that changed them; the notes in the list, T1's arp's */
+            printf(" vo %u %u %u ", voices_used(), vo_full_n, vo_take_n);
+            for (; *q; q++) putchar(*q == ' ' ? '_' : *q);
+        }
         printf(" p1 %d,%d,%d,%d fxk", (int)trk[0].p[clamp(trk[0].eng, 0, NENG - 1)][0],
                (int)trk[0].p[clamp(trk[0].eng, 0, NENG - 1)][1], (int)trk[0].p[clamp(trk[0].eng, 0, NENG - 1)][2],
                (int)trk[0].p[clamp(trk[0].eng, 0, NENG - 1)][3]);   /* (rc9: T1's source's four; the 16 effects' knobs
@@ -133,4 +142,39 @@ static void host_probe(void)
                                         (unsigned)vc[i].note, voice_latched(i));
     }
     printf("\n");
+    printf("seqjump %u early %u why %u trk %u from %u ms %u lc %u lastlc %x wraps %u,%u,%u,%u\n", (unsigned)sj_n, (unsigned)sj_early_n, (unsigned)sj_why, (unsigned)sj_trk, (unsigned)sj_from, (unsigned)sj_ms,
+           (unsigned)sj_lc_n, (unsigned)sj_lc, sj_wraps[0], sj_wraps[1], sj_wraps[2], sj_wraps[3]);
+    printf("seqxport starts %u stops %u ms %u kind %u edges %u pc %u lastpc %x\n", (unsigned)sj_starts, (unsigned)sj_stops, (unsigned)sj_xms, (unsigned)sj_xkind, (unsigned)sj_edges, (unsigned)sj_pc_n, (unsigned)sj_pc);   /* (V3.0, tests/seqjump_test.py) */
+    printf("songstate at %d left %u t %u len %u mode %d rec %u end %u rows %u passes %u\n", (int)song_at, (unsigned)song_left, (unsigned)song_t, (unsigned)song_len, (int)song_mode, (unsigned)song_rec, (unsigned)song_end, (unsigned)sg_rows, (unsigned)sg_passes);   /* (V3.0, tests/songend_test.py) */
+    printf("fxlock %u pf %u kd %u freeze %u\n", (unsigned)fx_lock, (unsigned)pf_held, (unsigned)gen_kd, (unsigned)ge_freeze);   /* (V3.0, tests/fxlock_test.py) */
+    printf("slabvals %u", fm1_ms);              /* (V3.0, tests/levels_test.py: the four slabs as drawn: label:value:accent:fill) */
+    for (i = 0; i < 4u; i++) {
+        const char *l = ui_sl[i].lab, *v = ui_sl[i].val;
+        putchar(' ');
+        for (; *l; l++) putchar(*l == ' ' ? '_' : *l);
+        putchar(':');
+        for (; *v; v++) putchar(*v == ' ' ? '_' : *v);
+        printf(":%u:%u", ui_sl[i].acc, ui_sl[i].fill);
+    }
+    printf(" meter %u,%u,%u,%u lcdpx %u ptext %u btext %u", mx_h[0], mx_h[1], mx_h[2], mx_h[3], host_lcd_px, host_ptext, host_btext);
+    printf(" tk %u,%u,%u,%u mixpk %u outpk %u", host_tk_hold[0], host_tk_hold[1], host_tk_hold[2], host_tk_hold[3], host_mix_hold,
+           host_out_hold);                      /* (the meter's readings, the mix's and the output's peaks since the last probe) */
+    host_tk_hold[0] = host_tk_hold[1] = host_tk_hold[2] = host_tk_hold[3] = host_mix_hold = host_out_hold = 0;   /* (the meters' cells lit, 0 .. 8: LEVELS, MIXER 1) */
+    {                                           /* (and the header as drawn: button | left | right) */
+        const char *h[3] = {ui_hb, ui_hl, ui_hr};
+        uint32_t j;
+        printf(" head");
+        for (j = 0; j < 3u; j++) {
+            const char *c = h[j];
+            putchar(j ? '|' : ' ');
+            for (; *c; c++) putchar(*c == ' ' ? '_' : *c);
+        }
+    }
+    printf("\n");
+    printf("scown %u %d", fm1_ms, (int)sc_mode);   /* (and SCALE's MODE, 0 MIX, 1 SOLO; each track's own ROOT, SCALE as its saved code: 0 none, 1 + ROOT x 14 + SCALE) */
+    for (i = 0; i < NT; i++) printf(" %d", trk[i].sc_has ? 1 + clamp(trk[i].sc_or, 0, 11) * 14 + clamp(trk[i].sc_os, 0, NSCALE - 1) : 0);
+    printf("\n");
+    printf("svq %u quiet %u open %u zero %u fades %u pages %u skipped %u\n", fm1_ms, fm1_ms - out_loud_t, fd_open, fd_zero, fd_fades, host_pg_prog, host_pg_skip);   /* (V3.0,
+                                                 * tests/savequiet_test.py: ms the output has been below -60 dBFS, the fade's state, the fades made, the save pages programmed / skipped) */
+    printf("clickstate %u on %u left %u leds %x\n", fm1_ms, cl_on, cl_n, host_led_keys);   /* (V3.0, tests/click_test.py: CLICK on; the frames of a click left; the keys lit) */
 }

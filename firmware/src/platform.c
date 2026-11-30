@@ -95,9 +95,9 @@ static volatile uint32_t fm1_ms;                /* milliseconds since power-on (
  * no restart of ours (an update, USB boot, the fault screen: clean) before it. The chip's own cause (P33 RST_SRC) stays
  * set after a watchdog reset until a power cycle: through it alone, every later restart looked like one */
 static struct { uint32_t gap, late, stall, lost, dur, bat_lo, bat_hi; } hl = {0, 0, 0, 0, 0, 1023, 0};
-typedef struct { uint32_t magic, boots, unexp, wdt, low, why, clean, kind; } hl_boot_t;   /* kind: 1 watchdog, 2 low voltage */
+typedef struct { uint32_t magic, boots, unexp, wdt, low, why, clean, kind, fres; } hl_boot_t;   /* kind: 1 watchdog, 2 low voltage; (V3.0) fres: the restarts after a stuck flash chip */
 hl_boot_t hl_boot __attribute__((section(".noinit")));   /* (not static: the compiler would take its magic for 0 or HL_MAGIC) */
-#define HL_MAGIC 0x484C3132u                    /* "HL12" (a new layout: a new magic) */
+#define HL_MAGIC 0x484C3133u                    /* "HL13" (a new layout: a new magic) */
 
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 #include "libc.c"
@@ -151,36 +151,19 @@ static void rt_flush(void)
  * sample area: 0x97000..0xDF000, in what Felucca and its family keep their data in (0x97000..0xFBFFF: theirs, not
  * ours; a firmware finds its own magic missing and starts fresh), below the update's staging area (0xE0000). An
  * update writes the flash up to 0x93000 only: the samples stay. XIP reads it as plain data (fl_plain_window_init) */
-#define SETTINGS_AT 0x000FC000u                 /* one 4 KiB sector of Felucca's globals area */
-#define SAMPLE_AREA 0x00097000u                 /* GR!MM: the sample slots (samples.c) */
-#define SAMPLE_AREA_LEN 0x00048000u             /* 288 KiB: up to 0xDF000 */
-/* GR!MM's saves (store.c): six sectors where Felucca keeps data an app writes (its storage.c flash map: its preset banks'
- * last sector, its autosave pair and voice bank above the update's staging, its globals beside the settings), none in the
- * sample area */
-#define SAVE_NSECT 6u
-static const uint32_t SAVE_SECT[SAVE_NSECT] = {0xDF000u, 0xE5000u, 0xE6000u, 0xE7000u, 0xFD000u, 0xFE000u};
+#include "flash_map.h"                       /* (SETTINGS_AT, SAMPLE_AREA, SAVE_SECT ..) */
 #define FL_RANGE_OK(off, n) (FL_IN(off, n, FL_OTA_LO, FL_OTA_HI) || FL_IN(off, n, SETTINGS_AT, SETTINGS_AT + 0x1000u) || \
                              FL_IN(off, n, SAMPLE_AREA, SAMPLE_AREA + SAMPLE_AREA_LEN) || FL_IN(off, n, 0xDF000u, 0xE0000u) || \
                              FL_IN(off, n, 0xE5000u, 0xE8000u) || FL_IN(off, n, 0xFD000u, 0xFF000u))
+static uint8_t recovery_active;
+/* (V3.0) a flash chip that stays busy past its extended limit is reset and the FM-1 restarted (hal/fm1_flash.h fl_stuck): the restart is ours (not an
+ * unexpected reset), counted (hl_boot.fres). bootguard is left as it is (a restart before 30 s up counts as a failed start, two make the USB RESCUE); in the USB RESCUE
+ * itself one stuck chip must not mean the ROM's download mode (the next start of a rescue that reset is that), so it is made to come back to the rescue */
+#define FL_ON_STUCK() (hl_boot.clean = 1, hl_boot.fres++, recovery_active ? (bootguard.failed = 1, bootguard.pending = 1) : 0u)
 #include "fm1_flash.h"
 static uint8_t flash_ok;
-static int st_read(uint32_t off, void *dst, uint32_t n)
-{
-    uint8_t *d = dst;
-    while (n) {
-        uint32_t k = n > 256u ? 256u : n, f = irq_save();
-        int rc = FL_FAR(fl_read_ram)(off, d, k);
-        irq_restore(f);
-        if (rc)
-            return rc;
-        off += k;
-        d += k;
-        n -= k;
-    }
-    return 0;
-}
-
-static uint8_t recovery_active;
+static int st_read(uint32_t off, void *dst, uint32_t n);   /* (flash_store.c) */
+static void flash_probe(void);
 #define OTA_IDENTITY (recovery_active ? "FM-1_000" : FELUCCA_ID)
 #include "ota.c"
 static void recovery_poll(void);
@@ -226,74 +209,7 @@ static void ota_commit(const uint8_t *parm)
 }
 #include "recovery.c"
 
-/* ---- settings: [magic][length][crc32] then the bytes; settings_save erases the sector (~50 ms with
- * the interrupts off: the sound drops out), so save when nothing plays, not on every knob step */
-#define SETTINGS_MAGIC 0x59474E44u              /* "DNGY" */
-static uint32_t crc32(const uint8_t *p, uint32_t n)
-{
-    uint32_t c = 0xFFFFFFFFu, k;
-    while (n--) {
-        c ^= *p++;
-        for (k = 0; k < 8u; k++)
-            c = c & 1u ? (c >> 1) ^ 0xEDB88320u : c >> 1;
-    }
-    return ~c;
-}
-static int settings_load(void *p, uint32_t n)   /* 0: loaded; else p is untouched */
-{
-    static uint8_t buf[256];
-    uint32_t h[3];
-    if (!flash_ok || n > sizeof buf || st_read(SETTINGS_AT, h, sizeof h) || h[0] != SETTINGS_MAGIC || h[1] != n)
-        return -1;
-    if (st_read(SETTINGS_AT + sizeof h, buf, n) || crc32(buf, n) != h[2])
-        return -1;
-    memcpy(p, buf, n);
-    return 0;
-}
-static int settings_save(const void *p, uint32_t n)   /* p in RAM, n <= 256 */
-{
-    uint32_t h[3] = {SETTINGS_MAGIC, n, 0}, took;
-    int rc;
-    if (!flash_ok || n > 256u)
-        return -1;
-    h[2] = crc32(p, n);
-    if ((rc = fl_erase4k(SETTINGS_AT, &took)) != 0)
-        return rc;
-    if ((rc = fl_write(SETTINGS_AT + sizeof h, p, n)) != 0)
-        return rc;
-    return fl_write(SETTINGS_AT, (const uint8_t *)h, sizeof h);   /* the header last: a cut save stays invalid */
-}
-
-/* ---- GR!MM: the sample area (samples.c) and SysEx for the app. An erase or a write stops everything (the
- * interrupts are off, ~50 ms an erase): only while nothing sounds */
-static const uint8_t *sample_flash(void) { return flash_ok ? fm1_xip_ptr(SAMPLE_AREA) : 0; }   /* 0: no flash */
-static int sample_flash_erase(uint32_t off)     /* the 4 KiB sector at off (in the area) */
-{
-    uint32_t took;
-    if (!flash_ok || (off & 0xFFFu) || off >= SAMPLE_AREA_LEN)
-        return -8;
-    fm1_wdt_feed();                             /* (a slot is 18 erases, RESTORE 72: the watchdog fed between) */
-    return fl_erase4k(SAMPLE_AREA + off, &took);
-}
-static int sample_flash_write(uint32_t off, const void *p, uint32_t n)   /* p in RAM; into erased flash */
-{
-    if (!flash_ok || off >= SAMPLE_AREA_LEN || n > SAMPLE_AREA_LEN - off)
-        return -8;
-    return fl_write(SAMPLE_AREA + off, (const uint8_t *)p, n);
-}
-/* GR!MM's saves (store.c): sector i of SAVE_SECT, read through XIP; an erase (~50 ms) or a write stops the audio a moment */
-static const uint8_t *save_flash(uint32_t i) { return flash_ok && i < SAVE_NSECT ? fm1_xip_ptr(SAVE_SECT[i]) : 0; }
-static int save_flash_erase(uint32_t i)
-{
-    uint32_t took;
-    if (!flash_ok || i >= SAVE_NSECT) return -8;
-    return fl_erase4k(SAVE_SECT[i], &took);
-}
-static int save_flash_write(uint32_t i, uint32_t off, const void *p, uint32_t n)   /* p in RAM; into erased flash */
-{
-    if (!flash_ok || i >= SAVE_NSECT || off >= 4096u || n > 4096u - off) return -8;
-    return fl_write(SAVE_SECT[i] + off, (const uint8_t *)p, n);
-}
+#include "flash_store.c"                     /* (V3.0: the settings, the samples and the saves in the flash: its own file, so a host test runs them on a simulated chip) */
 /* a SysEx frame F0 7D .. F7 (7D: the non-commercial ID; the 7-bit bytes between F0 and F7) is the app's: it takes
  * it with sysex_get / sysex_done (from the main loop) and answers with sysex_send (F0 .. F7, 7-bit). The updater's
  * frames (00 59 ..) are the platform's as before. A frame of the app's left for a second goes: the updater's next
@@ -326,7 +242,11 @@ static int32_t batt_raw(void) { return fm1_adc_read(FM1_ADC_BATT); }   /* the ba
                                                  * 0..1023 (-1: no reading) */
 static uint32_t usb_drops(void) { return uac.underruns + uac.overruns; }   /* (rc9) the USB recording's dropouts so far:
                                                  * a frame repeated (ring dry), a block dropped (full) */
-#define HL_N 25u
+#define HL_N 53u
+static void seq_health(uint32_t *v);            /* (seq.c: a track's position put back, 8 values) */
+static void seq_health_clear(void);
+static void song_health(uint32_t *v);           /* (song.c: the song as it is, 9 values) */
+static void song_health_clear(void);
 static void hl_read(uint32_t *v)                /* (rc11) the CPU command's health values, in this order */
 {
     v[0] = uac.underruns, v[1] = uac.overruns, v[2] = uac.missed, v[3] = uac.stalls;   /* USB audio: ring dry, ring full,
@@ -341,11 +261,19 @@ static void hl_read(uint32_t *v)                /* (rc11) the CPU command's heal
     v[21] = hl_boot.why, v[22] = fm1_boot.p3_rst | hl_boot.kind << 8;   /* the last four P33 RST_SRC bytes; this start's, and
                                                  * its kind (above them) */
     v[23] = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u, v[24] = fm1_ms;   /* faults, uptime */
+    v[25] = fl_late_ops, v[26] = fl_late_max_us, v[27] = hl_boot.fres;   /* (V3.0) flash commands that finished after their normal limit: how many, the longest (us);
+                                                 * the restarts after a stuck flash chip since power-on */
+    seq_health(v + 28);                         /* (V3.0) a track's position put back other than by its own wrap: how many, wraps before the length, why (last), the track, the step it jumped from, fm1_ms;
+                                                 * length changes of a playing track, the last (track << 16 | from << 8 | to); the sequencer's starts and stops, the last one's time and kind, the PLAY button's presses */
+    v[43] = fm1_ghosts;                         /* presses the input layer took for ghosts of the matrix (a stop and a start of the sequencer by itself could be one) */
+    song_health(v + 44);                        /* (V3.0) the song: the step playing, its passes left, ticks into the pass, the pass's ticks, MODE | rec << 8 | end << 16, the steps entered and when, the passes counted and when */
 }
 static void hl_clear(void)                      /* the peaks and counts since now (the starts stay) */
 {
     hl.gap = hl.late = hl.stall = hl.lost = hl.dur = hl.bat_hi = 0, hl.bat_lo = 1023u;
-    fm1_wdt_gap = fl_irq_max = fl_irq_slow = 0;
+    fm1_wdt_gap = fl_irq_max = fl_irq_slow = fl_late_ops = fl_late_max_us = 0;
+    seq_health_clear();
+    song_health_clear();
 }
 static int usb_recording(void) { return usb.config && !usb.suspended && uac.alt && uac.flowing; }   /* (rc11) a computer
                                                  * reads the USB audio now (a DAW with the FM-1 as its input, recording
@@ -533,7 +461,7 @@ void fm1_cstart(void)
                                                  * watchdog (P33 bit 2), else a supply that sagged (bits 1, 3, 5) */
         uint32_t fresh = hl_boot.magic != HL_MAGIC, bad;
         if (fresh)
-            hl_boot.magic = HL_MAGIC, hl_boot.boots = hl_boot.unexp = hl_boot.wdt = hl_boot.low = hl_boot.why = hl_boot.clean = 0;
+            hl_boot.magic = HL_MAGIC, hl_boot.boots = hl_boot.unexp = hl_boot.wdt = hl_boot.low = hl_boot.why = hl_boot.clean = hl_boot.fres = 0;
         bad = !fresh && !hl_boot.clean;
         hl_boot.clean = 0;
         hl_boot.kind = bad ? ((p3 & 4u) ? 1u : (p3 & 0x2Au) ? 2u : 0u) : 0u;
@@ -556,7 +484,7 @@ void fm1_cstart(void)
     fm1_boot.p3_rst = (uint8_t)p3;
     if (boot_mode == BOOT_RECOVERY || recovery_key())
         recovery_main();                        /* OCT- at power-on: the USB rescue */
-    flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());
+    flash_probe();                              /* (either chip: FL_JEDEC_OK) */
     if (flash_ok)
         fl_plain_window_init();                 /* GR!MM: the flash above 0x93000 (the samples) reads plain through XIP */
     ota_boot_cleanup();
