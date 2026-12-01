@@ -86,7 +86,9 @@ Building 3.0 on 2.0.2 would leave GL!TCH a version behind for good. The plan reb
   Whole Tone, Insen and Hirajoshi stay.
 - 804 host checks green (GR!MM 3.0's suite and `tests/glitch_theme_test.py`); the browser build boots on GLITCH;
   `build/glitch-3.0-beta.fwsc` builds (identity `FM-1_986`).
-- **Not yet:** installed on an FM-1; the manual, hub texts and README updated for 3.0.
+- **On a real FM-1** (2026-12-01): installed from the official V15, left to COQUÍ, installed back
+  ([TEST-RESULTS-3.0-beta.md](TEST-RESULTS-3.0-beta.md)).
+- **Not yet:** the manual, hub texts and README updated for 3.0.
 - **For Phase 2:** the image is 570,540 of 581,564 B of flash: about 11 KB left for the lane's code.
 
 ## Phases (each one approved before it starts)
