@@ -166,8 +166,8 @@ def render_demo(out, ff):
 # a teaser a source: the factory sound that shows it (by name: found in PRESETS' order, checked on the host's probe)
 # and what is played on it ("chord": held; "arp": the demo's arpeggio). SAMPLE has no factory sound: T1's SOURCE is
 # turned to it (EDIT twice, KNOB 1), its first slot (the factory sample URCHIN) played.
-SRC_DEMO = {"VA": ("NEON PAD", "chord"), "FM": ("DATA BELL", "arp"), "SA": (None, "arp"), "VO": ("MEGACITY CHOIR", "chord"),
-            "WH": ("NOIR ORGAN", "chord"), "PH": ("CHROME PIANO", "arp"), "PD": ("GLITCH LEAD", "arp")}
+SRC_DEMO = {"VA": ("STATIC PAD", "chord"), "FM": ("PING", "arp"), "SA": (None, "arp"), "VO": ("VOCODER LINE", "chord"),
+            "WH": ("CHEAP ORGAN", "chord"), "PH": ("TOY PIANO", "arp"), "PD": ("PHASE LEAD", "arp")}
 CATS = ["DRONE", "PAD", "BELL", "ORGAN", "KEYS", "BASS", "TEXTURE", "VOICE", "OTHER"]
 
 

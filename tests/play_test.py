@@ -69,7 +69,7 @@ check("VELOCITY loaded from the settings (byte 169, bit 1), LATCH beside it as i
 # PHASE (WRAITH, preset 25, on T1), its LINE 2 page (EDIT: SOUND, SOURCE, LINE 2): off, the sound as before (to the
 # byte, against the build given as the second argument, if one); RING: another sound, in range; saved, loaded; 1.0: off
 OLD = sys.argv[2] if len(sys.argv) > 2 else None
-PD = [(300, "enc 6 25"), (400, "btn 6"), (450, "btn 6"), (500, "btn 6")]
+PD = [(300, "enc 6 20"), (400, "btn 6"), (450, "btn 6"), (500, "btn 6")]
 PLAY = [(3000, "keys 0x880"), (5000, "keys 0")]
 
 
@@ -104,7 +104,7 @@ check("NOISE on: another sound, in range", " pd1 0,1" in out and n_b != base_b a
 out, w_b, w, pk = pd_on("pd_wav", "enc 2 4")
 check("LINE 2's WAVE (DSIN): line 2 on, another sound, in range", " pd1 0,0,4,0" in out and w_b != base_b and pk < 32767 and
       rms(w, 3200, 4800) > 100, f"peak {pk}")
-# (GL!TCH: sound 25 is GLITCH LEAD, its own DCW 100: LINE 2's DCW at 100 would be the same sound; 40 is another)
+# (GL!TCH: sound 20 is PHASE LEAD, its own DCW 90; 40 is another sound)
 out, d_b, d, pk = pd_on("pd_dcw", "enc 3 40")
 check("LINE 2's DCW (40): line 2 on, another sound, in range", " pd1 0,0,0,40" in out and d_b != base_b and d_b != w_b and
       pk < 32767 and rms(d, 3200, 4800) > 100, f"peak {pk}")

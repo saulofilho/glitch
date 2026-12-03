@@ -5,7 +5,7 @@
  *   (a sound saved before the LFO: DEPTH 0), FM: its own patch (FM ALGO, FM OP; saved before: the PATCH as built);
  *   its CATEGORY
  *   and its number in it (the name: "DRONE 03"); saved before step 24 (128 slots of 32 B): made 64 of 64 B once at power-on, the first 64
- *   where they were, those past them into empty slots (snd_moved; no room: snd_lost). SND_FACTORY: the 40 factory sounds (in the image, read-only, their own
+ *   where they were, those past them into empty slots (snd_moved; no room: snd_lost). SND_FACTORY: the 44 factory sounds (in the image, read-only, their own
  *   names), first in PRESETS' lists; SAVE > SOUNDS lists, saves and clears the user's only
  *   the working project, saved by itself (autosave: grimm.c), in two objects, each in a pair of sectors written in
  *   turn (a cut save leaves the other copy):
@@ -82,7 +82,7 @@ _Static_assert(NENG <= PK_ENG, "a save keeps every source's settings");
 _Static_assert(SND_N * SND_SIZE <= 4096u && OBJ_HDR + WORK_PK + 4u <= 4096u && 4u * (SLOT_ALL + GL_ALL) <= SLS_N * SLS_P &&
                SAVE_NSECT >= 3u + SLS_N, "the save sectors");
 
-/* the factory sounds: GR!MM's own (first drafts), records as the user's (no CRC: in the image, read-only), first in
+/* the factory sounds: GL!TCH's own (made for the glitch lane, short sounds that cut well), records as the user's (no CRC: in the image, read-only), first in
  * each CATEGORY's list; their names beside them. Bytes: CATEGORY, its number, the source, its four, ENV (ATTACK, DECAY,
  * SUSTAIN, RELEASE), LATCH, CHORD (chord mode off: VOICING << 4 | CHORD TYPE), LFO (RATE, DEPTH, DESTINATION, SHAPE).
  * Sources: 0 VA (WAVE 0 SAW, 1 SQUARE, 2 SUPERSAW), 1 FM (PATCH 0 BELL, 1 ORGAN, 2 SOFT PAD, 3 REED), 3 VOICE, 4 WHEEL,
@@ -92,76 +92,60 @@ _Static_assert(SND_N * SND_SIZE <= 4096u && OBJ_HDR + WORK_PK + 4u <= 4096u && 4
     {SND_MAGIC1, c, n, e, k0, k1, k2, k3, a, d, s, r, la, ch, lr, ld, lt, ls}
 #define FSNDV(c, n, ty, k0, k1, k2, k3, a, d, s, r, la, ch, lr, ld, lt, ls)   /* (V2) VOICE and its TYPE (byte 18) */     {SND_MAGIC1, c, n, ENG_VOICE, k0, k1, k2, k3, a, d, s, r, la, ch, lr, ld, lt, ls, ty}
 static const uint8_t SND_FACTORY[][SND_FSIZE] = {
-    /* PADS */
-    FSND(CAT_PAD, 1, ENG_VA, 2, 86, 76, 30, 105, 100, 110, 100, 1, 0x11, 30, 15, 5, 0),     /* NEON PAD */
-    FSND(CAT_PAD, 2, ENG_VA, 0, 40, 42, 18, 95, 90, 115, 95, 1, 0x13, 35, 10, 5, 6),        /* RAIN VEIL */
-    FSND(CAT_PAD, 3, ENG_FM, 2, 108, 92, 74, 100, 90, 110, 105, 1, 0x27, 70, 15, 4, 1),    /* ICE HALL */
-    FSND(CAT_PAD, 4, ENG_PHASE, 5, 12, 74, 20, 110, 100, 120, 100, 1, 0x06, 40, 10, 5, 0),  /* LAST NEON */
-    FSND(CAT_PAD, 5, ENG_VA, 2, 60, 72, 32, 90, 90, 110, 95, 1, 0x04, 35, 1, 0, 6),        /* NEON MOSS */
-    FSND(CAT_PAD, 6, ENG_FM, 2, 58, 82, 44, 95, 90, 115, 100, 1, 0x11, 40, 0, 0, 0),       /* BLACK CHROME */
-    /* DRONES */
-    FSND(CAT_DRONE, 1, ENG_VA, 0, 15, 50, 0, 100, 90, 120, 105, 1, 0x05, 20, 8, 1, 0),     /* SUB DRONE */
-    FSND(CAT_DRONE, 2, ENG_VA, 1, 14, 38, 44, 100, 90, 120, 110, 1, 0x05, 25, 30, 5, 0),   /* CITY ABYSS */
-    FSND(CAT_DRONE, 3, ENG_PHYS, 0, 112, 108, 52, 90, 90, 90, 100, 1, 0x05, 70, 20, 6, 5), /* CONDUIT */
-    FSND(CAT_DRONE, 4, ENG_WHEEL, 6, 0, 22, 16, 70, 40, 60, 90, 1, 0x05, 15, 0, 1, 0),     /* GRID HUM */
-    FSND(CAT_DRONE, 5, ENG_VOICE, 72, 10, 112, 64, 90, 90, 115, 100, 1, 0x05, 115, 30, 1, 5), /* STATIC GHOST */
-    FSND(CAT_DRONE, 6, ENG_FM, 1, 36, 78, 30, 95, 90, 120, 100, 1, 0x05, 40, 0, 0, 0),     /* DEEP GRID */
-    /* BELLS & METAL */
-    FSND(CAT_BELL, 1, ENG_FM, 0, 80, 82, 18, 0, 120, 0, 110, 0, 0x00, 40, 0, 0, 0),         /* DATA BELL */
-    FSND(CAT_BELL, 2, ENG_FM, 0, 98, 40, 10, 0, 100, 0, 95, 0, 0x00, 40, 0, 0, 0),          /* NEON CHIME */
-    FSND(CAT_BELL, 3, ENG_PHYS, 0, 118, 100, 12, 0, 90, 127, 110, 0, 0x00, 40, 0, 0, 0),    /* PIPE GONG */
-    FSND(CAT_BELL, 4, ENG_FM, 0, 96, 24, 28, 80, 100, 70, 95, 0, 0x00, 40, 0, 0, 0),        /* GLASS WIRE */
-    FSND(CAT_BELL, 5, ENG_PHYS, 0, 82, 96, 40, 85, 90, 90, 100, 0, 0x00, 40, 0, 0, 0),      /* BOWED CABLE */
-    FSND(CAT_BELL, 6, ENG_FM, 0, 118, 16, 36, 0, 70, 0, 70, 0, 0x00, 40, 0, 0, 0),         /* TERMINAL */
-    /* CHOIRS & VOICES */
-    FSND(CAT_VOICE, 1, ENG_VOICE, 0, 14, 30, 40, 85, 90, 90, 95, 0, 0x12, 100, 1, 0, 0),   /* ANDROID GHOST */
-    FSND(CAT_VOICE, 2, ENG_VOICE, 100, 8, 104, 28, 75, 80, 65, 90, 0, 0x05, 40, 0, 0, 0),   /* ANDROIDS */
-    FSND(CAT_VOICE, 3, ENG_VOICE, 28, 16, 36, 96, 80, 90, 115, 95, 0, 0x13, 35, 10, 3, 6),  /* SYNTH WHISPER */
-    FSND(CAT_VOICE, 4, ENG_VOICE, 48, 12, 70, 22, 90, 95, 65, 100, 0, 0x01, 25, 100, 3, 0), /* NIGHT VIGIL */
-    FSND(CAT_VOICE, 5, ENG_FM, 2, 84, 58, 52, 85, 90, 115, 95, 0, 0x12, 95, 1, 0, 0),      /* HOLLOW SIGNAL */
-    /* ORGANS & KEYS */
-    FSND(CAT_ORGAN, 1, ENG_WHEEL, 10, 2, 28, 18, 10, 20, 75, 60, 0, 0x00, 40, 0, 0, 0),    /* NOIR ORGAN */
-    FSND(CAT_ORGAN, 2, ENG_WHEEL, 8, 0, 16, 8, 10, 90, 127, 55, 0, 0x00, 40, 0, 0, 0),     /* NEON CHAPEL */
-    FSND(CAT_KEYS, 1, ENG_FM, 0, 58, 8, 12, 0, 75, 0, 50, 0, 0x00, 40, 0, 0, 0),            /* PIXEL HARPSI */
-    FSND(CAT_KEYS, 2, ENG_FM, 0, 102, 16, 8, 0, 75, 0, 60, 0, 0x00, 40, 0, 0, 0),           /* DATA BOX */
-    FSND(CAT_KEYS, 3, ENG_PHASE, 4, 8, 42, 14, 0, 105, 20, 80, 0, 0x00, 40, 0, 0, 0),       /* MEGACITY KEYS */
-    FSND(CAT_KEYS, 4, ENG_PHYS, 0, 44, 64, 8, 0, 90, 127, 60, 0, 0x00, 40, 0, 0, 0),        /* CHROME PIANO */
-    /* STRINGS & BRASS */
-    FSND(CAT_OTHER, 1, ENG_PHYS, 1, 78, 96, 58, 100, 100, 65, 95, 0, 0x00, 40, 0, 0, 0),   /* CABLE STRINGS */
-    FSND(CAT_OTHER, 2, ENG_VA, 2, 52, 84, 24, 65, 85, 105, 75, 0, 0x00, 100, 1, 0, 0),     /* CS80 BRASS */
-    FSND(CAT_OTHER, 3, ENG_FM, 3, 98, 52, 22, 75, 90, 115, 85, 0, 0x00, 40, 0, 0, 0),       /* SIREN HORN */
-    FSND(CAT_OTHER, 4, ENG_PHYS, 1, 62, 102, 48, 85, 95, 70, 95, 0, 0x00, 95, 1, 0, 0),   /* CELLO NIGHT */
-    FSND(CAT_OTHER, 5, ENG_VA, 2, 64, 86, 16, 90, 90, 115, 95, 0, 0x00, 70, 1, 0, 0),      /* SORROW WIRES */
-    /* LEADS & PLUCKS */
-    FSND(CAT_KEYS, 5, ENG_PHASE, 6, 10, 100, 8, 30, 90, 110, 80, 0, 0x00, 105, 1, 0, 0),    /* GLITCH LEAD */
-    FSND(CAT_KEYS, 6, ENG_VA, 1, 18, 68, 22, 40, 90, 110, 75, 0, 0x00, 40, 0, 0, 0),       /* NEON LAMP */
-    FSND(CAT_KEYS, 7, ENG_FM, 0, 52, 14, 8, 0, 55, 0, 30, 0, 0x00, 40, 0, 0, 0),            /* DATA PLUCK */
-    FSND(CAT_KEYS, 8, ENG_PHYS, 3, 18, 78, 10, 0, 90, 127, 60, 0, 0x00, 40, 0, 0, 0),       /* WIRE PLUCK */
-    FSND(CAT_KEYS, 9, ENG_PHASE, 4, 6, 52, 12, 80, 90, 70, 80, 0, 0x00, 100, 1, 0, 0),     /* CRT GLOW */
-    /* TEXTURES */
-    FSND(CAT_TEXTURE, 1, ENG_VOICE, 88, 14, 20, 110, 100, 90, 120, 105, 1, 0x00, 30, 90, 4, 0), /* ACID RAIN */
-    /* (V2) CHOIRS: VOICE's choir TYPEs (real singers' cycles), a clear vowel (O, A), BUZZ (their tone) warm to open, a
-     * little BREATH, SHIFT their spread, ATTACK ~0.3 .. 0.45 s, a long RELEASE (~5 .. 8 s), no LFO; chord mode OFF (rc12: a
-     * factory sound never switches it on), their CHORD TYPE and VOICING set for it: parallel fifths (organum), minor
-     * chords. SPACE isn't a sound's (the project's, the track's REV send): the
-     * manual says how to set it */
-    FSNDV(CAT_VOICE, 6, VT_GREG, 95, 12, 75, 15, 82, 90, 120, 110, 0, 0x15, 40, 0, 0, 0),  /* ANDROID: O, FIFTH OPEN (chord mode off) */
-    FSNDV(CAT_VOICE, 7, VT_GREG, 0, 9, 85, 18, 80, 90, 120, 106, 0, 0x00, 40, 0, 0, 0),    /* GHOST LINE: A, one line,
-                                                                                             * close */
-    FSNDV(CAT_VOICE, 8, VT_CATH, 0, 15, 80, 12, 85, 90, 105, 112, 0, 0x21, 40, 0, 0, 0),   /* MEGACITY CHOIR: A, MIN
-                                                                                             * SPREAD, wide */
-    FSNDV(CAT_VOICE, 9, VT_NUNS, 95, 12, 90, 20, 84, 90, 120, 108, 0, 0x11, 40, 0, 0, 0),  /* CHOIR GHOST: O, MIN OPEN */
+    FSND(CAT_BASS, 1, ENG_VA, 1, 0, 40, 20, 0, 60, 90, 20, 0, 0x00, 40, 0, 0, 0),   /* SUB PULSE */
+    FSND(CAT_BASS, 2, ENG_VA, 0, 6, 30, 90, 0, 50, 40, 15, 0, 0x00, 40, 0, 0, 0),   /* RUBBER BASS */
+    FSND(CAT_BASS, 3, ENG_FM, 3, 70, 50, 10, 0, 70, 70, 20, 0, 0x00, 40, 0, 0, 0),   /* FM GROWL */
+    FSND(CAT_BASS, 4, ENG_PHASE, 2, 0, 90, 4, 0, 45, 30, 15, 0, 0x00, 40, 0, 0, 0),   /* ZAP BASS */
+    FSND(CAT_BASS, 5, ENG_VA, 0, 10, 50, 70, 0, 80, 100, 25, 0, 0x00, 70, 60, 5, 1),   /* WOBBLE UNIT */
+    FSND(CAT_BASS, 6, ENG_PHYS, 2, 30, 60, 0, 0, 60, 0, 30, 0, 0x00, 40, 0, 0, 0),   /* KICK BASS */
+    FSND(CAT_KEYS, 1, ENG_FM, 0, 60, 10, 4, 0, 45, 0, 25, 0, 0x00, 40, 0, 0, 0),   /* BYTE PLUCK */
+    FSND(CAT_KEYS, 2, ENG_VA, 1, 4, 70, 40, 0, 40, 0, 20, 0, 0x00, 40, 0, 0, 0),   /* SQUARE STAB */
+    FSND(CAT_KEYS, 3, ENG_PHASE, 6, 2, 90, 10, 10, 90, 100, 50, 0, 0x00, 90, 2, 0, 0),   /* PHASE LEAD */
+    FSND(CAT_KEYS, 4, ENG_VA, 2, 50, 100, 20, 5, 90, 110, 60, 0, 0x00, 40, 0, 0, 0),   /* HYPER SAW */
+    FSND(CAT_KEYS, 5, ENG_FM, 0, 90, 40, 6, 0, 85, 30, 60, 0, 0x00, 40, 0, 0, 0),   /* GLASS KEYS */
+    FSND(CAT_KEYS, 6, ENG_PHYS, 0, 90, 50, 0, 0, 80, 0, 50, 0, 0x00, 40, 0, 0, 0),   /* TOY PIANO */
+    FSND(CAT_KEYS, 7, ENG_PHYS, 1, 30, 110, 4, 0, 90, 127, 70, 0, 0x00, 40, 0, 0, 0),   /* DIGI HARP */
+    FSND(CAT_KEYS, 8, ENG_VA, 1, 0, 127, 0, 0, 60, 100, 20, 0, 0x00, 100, 3, 0, 0),   /* CHIP LEAD */
+    FSND(CAT_PAD, 1, ENG_VA, 2, 70, 60, 20, 100, 90, 110, 100, 1, 0x13, 45, 20, 5, 1),   /* STATIC PAD */
+    FSND(CAT_PAD, 2, ENG_FM, 2, 70, 90, 50, 100, 90, 110, 110, 1, 0x13, 20, 10, 1, 6),   /* DATA FOG */
+    FSND(CAT_PAD, 3, ENG_PHASE, 5, 0, 50, 40, 105, 100, 115, 100, 1, 0x06, 40, 0, 0, 0),   /* CHORUS HAZE */
+    FSND(CAT_PAD, 4, ENG_VA, 1, 30, 50, 60, 90, 90, 110, 95, 1, 0x04, 60, 40, 5, 1),   /* SCAN LINES */
+    FSND(CAT_PAD, 5, ENG_VA, 0, 20, 35, 10, 110, 90, 120, 110, 1, 0x11, 25, 5, 0, 6),   /* SOFT BUFFER */
+    FSND(CAT_PAD, 6, ENG_FM, 2, 40, 100, 80, 95, 90, 115, 115, 1, 0x27, 10, 30, 1, 5),   /* MEMORY LEAK */
+    FSND(CAT_BELL, 1, ENG_FM, 0, 100, 60, 0, 0, 110, 0, 100, 0, 0x00, 40, 0, 0, 0),   /* PING */
+    FSND(CAT_BELL, 2, ENG_PHASE, 7, 8, 80, 30, 0, 100, 0, 90, 0, 0x00, 40, 0, 0, 0),   /* RING MOD */
+    FSND(CAT_BELL, 3, ENG_PHYS, 0, 120, 80, 0, 0, 90, 127, 100, 0, 0x00, 40, 0, 0, 0),   /* STEEL GRID */
+    FSND(CAT_BELL, 4, ENG_FM, 0, 120, 30, 60, 0, 90, 0, 80, 0, 0x00, 40, 0, 0, 0),   /* CHIME ERROR */
+    FSND(CAT_BELL, 5, ENG_FM, 0, 20, 20, 0, 0, 70, 0, 70, 0, 0x00, 40, 0, 0, 0),   /* SINE DROPS */
+    FSND(CAT_DRONE, 1, ENG_WHEEL, 2, 0, 0, 60, 70, 40, 60, 90, 1, 0x05, 15, 0, 1, 0),   /* HUM 60HZ */
+    FSND(CAT_DRONE, 2, ENG_VA, 0, 40, 25, 50, 110, 90, 120, 110, 1, 0x05, 15, 20, 5, 6),   /* NULL FIELD */
+    FSND(CAT_DRONE, 3, ENG_PHYS, 3, 60, 100, 90, 90, 90, 90, 100, 1, 0x05, 40, 0, 0, 0),   /* TRANSFORMER */
+    FSND(CAT_DRONE, 4, ENG_FM, 1, 50, 90, 40, 100, 90, 120, 100, 1, 0x05, 20, 10, 0, 6),   /* CARRIER WAVE */
+    FSND(CAT_TEXTURE, 1, ENG_VOICE, 64, 12, 0, 127, 60, 90, 100, 90, 1, 0x00, 50, 50, 1, 5),   /* NOISE FLOOR */
+    FSND(CAT_TEXTURE, 2, ENG_PHASE, 7, 7, 127, 120, 20, 90, 100, 40, 0, 0x00, 120, 80, 5, 5),   /* MODEM TALK */
+    FSND(CAT_TEXTURE, 3, ENG_PHYS, 3, 30, 40, 127, 60, 90, 110, 90, 1, 0x00, 40, 0, 0, 0),   /* STATIC RAIN */
+    FSND(CAT_TEXTURE, 4, ENG_VA, 2, 127, 90, 100, 30, 90, 100, 60, 0, 0x00, 110, 90, 5, 5),   /* SCRAMBLE */
+    FSND(CAT_TEXTURE, 5, ENG_FM, 0, 127, 5, 127, 0, 50, 40, 40, 0, 0x00, 110, 90, 0, 5),   /* DEAD PIXELS */
+    FSND(CAT_VOICE, 1, ENG_VOICE, 0, 12, 80, 0, 10, 90, 88, 40, 0, 0x00, 80, 60, 3, 1),   /* ROBOT VOWELS */
+    FSND(CAT_VOICE, 2, ENG_VOICE, 40, 8, 90, 10, 0, 60, 60, 30, 0, 0x00, 60, 80, 3, 5),   /* TALK BOX */
+    FSNDV(CAT_VOICE, 3, VT_CATH, 30, 14, 100, 5, 40, 90, 110, 90, 0, 0x21, 40, 0, 0, 0),   /* VOCODER LINE */
+    FSNDV(CAT_VOICE, 4, VT_NUNS, 95, 12, 85, 10, 80, 90, 120, 110, 0, 0x11, 40, 0, 0, 0),   /* CHOIR.EXE */
+    FSNDV(CAT_VOICE, 5, VT_GREG, 20, 7, 95, 30, 75, 90, 118, 100, 0, 0x15, 40, 0, 0, 0),   /* LOW ORACLE */
+    FSND(CAT_ORGAN, 1, ENG_WHEEL, 12, 3, 90, 20, 0, 40, 100, 30, 0, 0x00, 40, 0, 0, 0),   /* CHEAP ORGAN */
+    FSND(CAT_ORGAN, 2, ENG_WHEEL, 15, 0, 40, 110, 5, 40, 110, 40, 0, 0x00, 40, 0, 0, 0),   /* BURNT-OUT ORGAN */
+    FSND(CAT_OTHER, 1, ENG_PHYS, 2, 50, 70, 0, 0, 60, 0, 40, 0, 0x00, 40, 0, 0, 0),   /* DATA TOM */
+    FSND(CAT_OTHER, 2, ENG_FM, 0, 127, 20, 127, 0, 35, 0, 30, 0, 0x00, 40, 0, 0, 0),   /* TICK */
+    FSND(CAT_OTHER, 3, ENG_PHASE, 3, 0, 70, 6, 40, 90, 90, 50, 0, 0x00, 40, 0, 0, 0),   /* CZ BRASS */
 };
 static const char *const SND_FNAME[] = {
-    "NEON PAD", "RAIN VEIL", "ICE HALL", "LAST NEON", "NEON MOSS", "BLACK CHROME",
-    "SUB DRONE", "CITY ABYSS", "CONDUIT", "GRID HUM", "STATIC GHOST", "DEEP GRID",
-    "DATA BELL", "NEON CHIME", "PIPE GONG", "GLASS WIRE", "BOWED CABLE", "TERMINAL",
-    "ANDROID GHOST", "ANDROIDS", "SYNTH WHISPER", "NIGHT VIGIL", "HOLLOW SIGNAL",
-    "NOIR ORGAN", "NEON CHAPEL", "PIXEL HARPSI", "DATA BOX", "MEGACITY KEYS", "CHROME PIANO",
-    "CABLE STRINGS", "CS80 BRASS", "SIREN HORN", "CELLO NIGHT", "SORROW WIRES",
-    "GLITCH LEAD", "NEON LAMP", "DATA PLUCK", "WIRE PLUCK", "CRT GLOW",
-    "ACID RAIN",
-    "ANDROID", "GHOST LINE", "MEGACITY CHOIR", "CHOIR GHOST",
+    "SUB PULSE", "RUBBER BASS", "FM GROWL", "ZAP BASS", "WOBBLE UNIT", "KICK BASS",
+    "BYTE PLUCK", "SQUARE STAB", "PHASE LEAD", "HYPER SAW", "GLASS KEYS", "TOY PIANO",
+    "DIGI HARP", "CHIP LEAD", "STATIC PAD", "DATA FOG", "CHORUS HAZE", "SCAN LINES",
+    "SOFT BUFFER", "MEMORY LEAK", "PING", "RING MOD", "STEEL GRID", "CHIME ERROR",
+    "SINE DROPS", "HUM 60HZ", "NULL FIELD", "TRANSFORMER", "CARRIER WAVE", "NOISE FLOOR",
+    "MODEM TALK", "STATIC RAIN", "SCRAMBLE", "DEAD PIXELS", "ROBOT VOWELS", "TALK BOX",
+    "VOCODER LINE", "CHOIR.EXE", "LOW ORACLE", "CHEAP ORGAN", "BURNT-OUT ORGAN", "DATA TOM",
+    "TICK", "CZ BRASS",
 };   /* (16 characters at most: the header beside HOME's tempo) */
 #define SND_NFACT (sizeof SND_FACTORY / sizeof SND_FACTORY[0])
 _Static_assert(SND_NFACT == sizeof SND_FNAME / sizeof SND_FNAME[0], "a name a factory sound");

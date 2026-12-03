@@ -222,7 +222,7 @@ check("a key held, ALGORITHM turned, a key on the new track: T1's chord stays an
 
 # ---- a preset loaded on T2 (a choir: its CHORD TYPE and VOICING are set, chord mode stays off: a factory sound never
 # switches it on): T1 as it was (on); T2, T3, T4 play the one note
-ev = list(T1_ON) + to(1300, 0, 1) + [(1400, "enc 6 36"), (1500, "probe"), (1600, "enc 1 -1")]
+ev = list(T1_ON) + to(1300, 0, 1) + [(1400, "enc 6 41"), (1500, "probe"), (1600, "enc 1 -1")]
 t = 1800
 for tr in range(4):
     ev += go(t - 100, tr) + [(t, f"keys {KEY_C:#x}"), (t + 200, "probe"), (t + 300, "keys 0")]

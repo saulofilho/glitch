@@ -3,6 +3,17 @@
 All notable changes to GL!TCH are noted here. The firmware engine follows GR!MM; this file tracks GL!TCH's own
 identity (sounds, scales, hub) and releases.
 
+## Unreleased
+
+- **A factory bank of its own.** The 44 factory sounds are new: new settings and new names, no longer GR!MM's bank
+  renamed. Made for the glitch lane: six basses (SUB PULSE, ZAP BASS, WOBBLE UNIT …), plucks and leads that a stutter or
+  a chop cuts cleanly (BYTE PLUCK, SQUARE STAB, CHIP LEAD …), pads and drones to tear, digital textures (MODEM TALK,
+  DEAD PIXELS …), three choirs (VOCODER LINE, CHOIR.EXE, LOW ORACLE) and two hits (DATA TOM, TICK). Each one checked on
+  the host: it loads by name, sounds, never clips; the level, meter and FX-bus tests pass on all 44.
+- Projects and slots that hold a factory sound keep its settings (a track stores the sound itself, not its number).
+- Tests that picked a sound by its place in PRESETS now pick the new bank's equivalent; `tests/data/tapeoff.sha256`
+  remade for the new sounds (the test's point, TAPE off to the bit as the reference, is unchanged).
+
 ## [3.0] — 2026-12-03
 
 Tested on a real FM-1 ([docs/TEST-RESULTS-3.0.md](docs/TEST-RESULTS-3.0.md); 3.0-beta: installed, left, installed back).

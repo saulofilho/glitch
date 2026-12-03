@@ -25,7 +25,7 @@ OUT = ROOT / "build" / "screens"
 DST = ROOT / "docs" / "screens"
 B = 6000                                        # the boot screen is over: inputs from here
 CHORD = [(B + 900, "keys 0x891"), (B + 2600, "keys 0")]   # a chord held while the shot is taken (meters, scopes)
-PAD, FM = 7, 13                                 # PRESETS: NEON PAD (VA), DATA BELL (FM), in the lists' order
+PAD, FM = 5, 11                                 # PRESETS: STATIC PAD (VA), PING (FM), in the lists' order
 
 # name: (the events, the shot's time in ms)
 SCREENS = {

@@ -172,11 +172,11 @@ for clock, play in ((0, 0), (0, 1), (1, 0), (1, 1)):
           f"its notes {a:.1f} -> {b:.1f} a second", pr[4000]["own"] == 60 and pr[15000]["own"] == 180 and b > 2.2 * a,
           f"tempo {pr[4000]['own']} -> {pr[15000]['own']}")
 
-# four tracks generating STORM: T1 BOWED BELL (PHYS), T2 GREGORIAN (choir), T3 WRAITH (PHASE), T4 CATHEDRAL CHOIR (choir);
+# four tracks generating STORM: T1 STEEL GRID (PHYS), T2 LOW ORACLE (choir), T3 PHASE LEAD (PHASE), T4 VOCODER LINE (choir);
 # chord mode all off (as loaded), or all on (SEL held, let go, on each track)
 OLD = sys.argv[2] if len(sys.argv) > 2 else None
-LOAD = [(300, "enc 6 17"), (400, "enc 1 1"), (500, "enc 6 36"), (600, "enc 1 1"), (700, "enc 6 25"), (800, "enc 1 1"),
-        (900, "enc 6 38"), (1000, "enc 1 -3")]
+LOAD = [(300, "enc 6 13"), (400, "enc 1 1"), (500, "enc 6 41"), (600, "enc 1 1"), (700, "enc 6 20"), (800, "enc 1 1"),
+        (900, "enc 6 39"), (1000, "enc 1 -3")]
 
 
 def chords(on):                                 # (all four off as loaded (rc12: no factory sound sets it): on: SEL held, let go, on each)

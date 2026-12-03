@@ -36,7 +36,7 @@ left it alone for a moment.
 
 You land on **HOME**: the glitched landscape, and the four tracks **T1–T4** as columns standing on its plain.
 
-- **ALGORITHM** picks the track you work on. The header shows it and its sound: `T1 NEON PAD`.
+- **ALGORITHM** picks the track you work on. The header shows it and its sound: `T1 STATIC PAD`.
 - **PRESETS** loads the next or previous factory sound into that track. 44 sounds, by category: DRONE, PAD, BELL,
   VOICE, ORGAN, KEYS, OTHER, TEXTURE.
 - **KNOB 1–4** always set the four values at the bottom of the screen. On HOME: VOLUME, CUTOFF, RESONANCE, FX.
@@ -69,7 +69,7 @@ Three tracks — a pad in chords, a lead pattern, a choir that plays itself — 
 
 ### T1 — the pad
 
-1. **ALGORITHM** to **T1**. Turn **PRESETS** to **NEON PAD**.
+1. **ALGORITHM** to **T1**. Turn **PRESETS** to **STATIC PAD**.
 2. **Hold SEL and let go:** chord mode on for T1. One key now plays a whole chord of the scale.
 3. Tap **SEQ**: the 64-step grid. Turn **SELECT** to step **01**.
 4. Press **REC** (stopped). Each key you press now writes its chord into the selected step and moves to the next one.
@@ -83,7 +83,7 @@ Press **PLAY**: four chords, looping over 16 steps.
 
 ### T2 — a lead that writes itself
 
-1. **ALGORITHM** to **T2**. **PRESETS** to **GLITCH LEAD** (or **DATA PLUCK** for something drier).
+1. **ALGORITHM** to **T2**. **PRESETS** to **PHASE LEAD** (or **BYTE PLUCK** for something drier).
 2. Tap **SEQ**. **Hold SEQ** and press **G3**: RANDOM fills T2's pattern with notes of the scale.
 3. Not quite it? **Hold SEQ + F4** (MUTATE) changes a few steps; **Hold SEQ + G3** again rolls a new one. Undo with
    **EDIT + OCT−**.
@@ -104,7 +104,7 @@ This is GL!TCH's own part: glitches written into the steps.
 
 ### T3 — a choir that plays by itself
 
-1. **ALGORITHM** to **T3**. **PRESETS** to **MEGACITY CHOIR**.
+1. **ALGORITHM** to **T3**. **PRESETS** to **VOCODER LINE**.
 2. **Hold FX** and tap **A#3** (T3's black key): GENERATE. T3 now plays random notes of the scale by itself, slow and
    soft (DRIFT).
 3. Want it busier? Keep holding FX, hold **A#3**, and tap **D#4**: DRIFT → PULSE → STORM.

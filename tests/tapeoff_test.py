@@ -24,12 +24,12 @@ def fx_key(t, bit):                             # FX held, a key tapped, FX let 
     return [(t, "down 2"), (t + 20, f"keys {1 << bit:#x}"), (t + 40, "keys 0"), (t + 60, "up 2")]
 
 
-EV = [(300, "enc 6 1"),                                                   # T1: MONK DRONE (a pad)
-      (400, "enc 1 1"), (500, "enc 6 36"),                                # T2: GREGORIAN
+EV = [(300, "enc 6 5"),                                                   # T1: STATIC PAD (a pad)
+      (400, "enc 1 1"), (500, "enc 6 41"),                                # T2: LOW ORACLE (a choir)
       (600, "enc 1 1"), (700, "btn 6"), (750, "btn 6"), (800, "enc 2 2"), (850, "btn 8"),   # T3: SOURCE -> SAMPLE
       (900, "btn 8"), (950, "enc 0 1"), (1000, "enc 2 80"), (1050, "enc 0 1"), (1100, "enc 2 90"),   # its DLY, REV,
       (1150, "enc 0 2"), (1200, "enc 2 70"), (1250, "btn 8"), (1280, "btn 8"),   # GRAIN sends; MIXER 2, HOME
-      (1300, "enc 1 1"), (1400, "enc 6 31")]                              # T4: CHOIR OF GHOSTS
+      (1300, "enc 1 1"), (1400, "enc 6 37")]                              # T4: ROBOT VOWELS (VOICE, SOLO)
 EV += fx_key(1600, 1) + fx_key(1800, 10) + fx_key(1900, 10)              # T4: GENERATE on (STORM)
 EV += [(2000, "enc 1 -1"), (2100, "keys 0x4880"), (3600, "keys 0")]       # T3: a SAMPLE chord,
 EV += sum(([(3700 + 300 * i, f"keys {1 << k:#x}"), (3900 + 300 * i, "keys 0")] for i, k in enumerate((0, 4, 7, 11, 14, 2))), [])

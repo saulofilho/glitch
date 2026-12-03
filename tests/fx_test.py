@@ -226,13 +226,13 @@ st[6] = 4
 (OUT / "links2.bin").write_bytes(bytes(st))
 _, pl, _ = run("links2", [(1200, "midi 0xB0 23 127")], 1500, dict(os.environ, GRIMM_SETTINGS_IN=str(OUT / "links2.bin")))
 check("MIDI LEARN: a link to the TAPE send (x 5)", " tp 127,0,0,0" in pl, pl.split(" tp ")[1][:16])
-# (V2) VOICE's TYPE (SOURCE, KNOB 3): the four choirs load theirs; a choir another sound than SOLO, in range; saved
+# (V2) VOICE's TYPE (SOURCE, KNOB 3): the three choirs load theirs; a choir another sound than SOLO, in range; saved
 # beside SHIFT (one byte), loaded; a GR!MM 1.0 project: SOLO
-want = {36: "ANDROID 1", 37: "GHOST_LINE 1", 38: "MEGACITY_CHOIR 3", 39: "CHOIR_GHOST 2"}
+want = {39: "VOCODER_LINE 3", 40: "CHOIR.EXE 2", 41: "LOW_ORACLE 1"}
 got = {k: run(f"vt{k}", [(300, f"enc 6 {k}"), (500, "probe")], 600)[1].split(" sname ")[1].split(" vsh ")[0].replace(" vty", "")
        for k in want}
-check("the four choir sounds load their TYPEs (ANDROID, ANDROID, MEGACITY, GHOST)", got == want, got)
-SRC = [(300, "enc 6 31"), (400, "btn 6"), (450, "btn 6")]   # (CHOIR OF GHOSTS: VOICE, SOLO; EDIT: SOURCE)
+check("the three choir sounds load their TYPEs (MEGACITY, GHOST, ANDROID)", got == want, got)
+SRC = [(300, "enc 6 37"), (400, "btn 6"), (450, "btn 6")]   # (ROBOT VOWELS: VOICE, SOLO, SHIFT 12; EDIT: SOURCE)
 _, ps, solo_b = run("vt_solo", SRC + [(600, "probe")])
 for ty, name in ((1, "ANDROID"), (2, "GHOST"), (3, "MEGACITY")):
     w, pv, ch_b = run(f"vt_{ty}", SRC + [(500, f"enc 4 {ty}"), (600, "probe")])
@@ -244,7 +244,7 @@ _, p1, _ = run("vt_save", SVV, 9000, dict(os.environ, GRIMM_SAVE_OUT=str(OUT / "
 _, p2, _ = run("vt_load", [(1050, "keys 0"), (1100, "probe")], 1500, dict(os.environ, GRIMM_SAVE_IN=str(OUT / "vsaves.bin")))
 _, p3, _ = run("vt_v10", [(1050, "keys 0"), (1100, "probe")], 1500, dict(os.environ, GRIMM_SAVE_IN="tests/data/v1.0-saves.bin"))
 check("VOICE's TYPE saved beside its SHIFT and loaded (CATHEDRAL, SHIFT as set); a GR!MM 1.0 project: SOLO",
-      p1.split(" vty ")[1].startswith("3 vsh 19") and p2.split(" vty ")[1].startswith("3 vsh 19") and
+      p1.split(" vty ")[1].startswith("3 vsh 17") and p2.split(" vty ")[1].startswith("3 vsh 17") and
       p3.split(" vty ")[1].startswith("0 "), f"{p1.split(' vty ')[1][:10]} | {p2.split(' vty ')[1][:10]} | {p3.split(' vty ')[1][:10]}")
 # (V2) the choirs clean through their range: NUNS's and CATHEDRAL CHOIR's chords (the women's cycles, the hottest),
 # A3 .. G5 (keys, then OCT+): no sample at full scale, no sudden jump (a sample's second difference past 40 x its
@@ -270,7 +270,7 @@ def clean(name, preset):
     return jumps, max(abs(x) for x in a)
 
 
-for nm, pr in (("NUNS", 39), ("CATHEDRAL CHOIR", 38)):
+for nm, pr in (("NUNS", 40), ("CATHEDRAL CHOIR", 39)):
     j, pk = clean(f"clean{pr}", pr)
     check(f"{nm}: chords A3 .. G5 clean (no sudden jumps, nothing at full scale)", j == 0 and pk < 32000,
           f"jumps {j}, peak {pk}")
@@ -294,7 +294,7 @@ def harmonics_db(m, t, f0, n=8):                # harmonics 1 .. n at t s (8192 
     return [max(20 * math.log10(v / top), -40) for v in out]
 
 
-ev = [(300, "enc 6 39"), (350, "down 3"), (360, "btn 1"), (370, "up 3"), (600, f"keys {1 << 16:#x}"), (700, "keys 0"),
+ev = [(300, "enc 6 40"), (350, "down 3"), (360, "btn 1"), (370, "up 3"), (600, f"keys {1 << 16:#x}"), (700, "keys 0"),
       (800, "btn 6"), (900, "enc 2 -127")] + [(3000 + 94 * i, "enc 2 1") for i in range(127)]
 _, _, raw = run("vowels", ev, 3000 + 94 * 127 + 2500)
 a = array.array("h", raw[44:])

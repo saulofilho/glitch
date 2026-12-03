@@ -22,8 +22,8 @@ scales and hub. The engine tracks GR!MM upstream; this file tracks GL!TCH's own 
 
 - **The FM-1 package builds**: `build/glitch-2.0.fwsc` (`./build.sh --release 2.0`, the JieLi toolchain in Docker), its
   size, RAM and stack checks all ok. Not yet installed on a unit.
-- **A teaser a source** on the hub (`hub/audio/src-xx.mp3`: NEON PAD, DATA BELL, SAMPLE 1, MEGACITY CHOIR, NOIR ORGAN,
-  CHROME PIANO, GLITCH LEAD), each loaded through PRESETS and checked by name on the host's probe.
+- **A teaser a source** on the hub (`hub/audio/src-xx.mp3`: STATIC PAD, PING, SAMPLE 1, VOCODER LINE, CHEAP ORGAN,
+  TOY PIANO, PHASE LEAD), each loaded through PRESETS and checked by name on the host's probe.
 - The technical docs say GL!TCH; *GR!MM 1.0* stays where it is the engine's history.
 
 - **The glitch look** (after the picture the project is named for): the FM-1's palette, HOME and boot screen, the

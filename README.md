@@ -3,10 +3,10 @@
 [![Available on the FM-1 Firmware Hub](https://img.shields.io/badge/FM--1%20Firmware%20Hub-available-2ea44f)](https://thefirmwarehub.com/firmware/glitch/)
 
 **A groovebox firmware for the M-VAVE FM-1 where the sequence glitches itself.** GL!TCH is
-[GR!MM](https://github.com/GRiMMBIENT/grimm) 3.0 with one thing of its own: **the glitch lane**. Any step of any track
+[GR!MM](https://github.com/GRiMMBIENT/grimm) 3.0 with **the glitch lane** at its heart. Any step of any track
 can carry a glitch — STUT 16, STUT 32, REVERSE, TAPE STOP, CRUSH, CHOP, THROW, DROP — with a chance of its own, and when
 the step plays the whole output stutters, reverses, crushes or drops out for the step's length, differently every bar.
-Around it: neon-noir names for GR!MM's factory sounds, four scales of its own, and the GLITCH theme, a landscape that tears with the sound.
+Around it: a factory bank of its own (44 new sounds made for the lane), four scales of its own, and the GLITCH theme, a landscape that tears with the sound.
 
 > **Version 3.0** (the glitch lane; on GR!MM 3.0), tested on a real FM-1 ([3.0](docs/TEST-RESULTS-3.0.md),
 > [3.0-beta](docs/TEST-RESULTS-3.0-beta.md): installed, left, installed back). Its package is on the
@@ -47,7 +47,7 @@ GL!TCH changes a small part of GR!MM, and says so. Everything not in the right c
 | **Sequencer** | 4 tracks × 64 steps: NOTE, CHANCE, RATCHET, LENGTH, chords, step locks, swing, play modes, song mode, the tools (CLEAR … MUTATE), CLICK | **The glitch lane:** a glitch and its chance on any step (8 glitches, on the whole output for the step's length); the GLITCH page; SCATTER and UNGLITCH; saved with projects and slots, carried by COPY / PASTE |
 | **Sound** | 7 sources (VA, FM, SAMPLE, VOICE, WHEEL, PHYS, PHASE), the effects (TAPE, GRAIN, DELAY, SPACE, MASTER, DRIVE), PERFORM's tricks, GENERATE | CRUSH and CHOP (new, for the lane); the others reuse PERFORM's tricks |
 | **Screens** | Themes EYE, BRUTAL, MINIMAL | Theme **GLITCH** (the default): the landscape on HOME and at start-up, torn by the sound and by the lane |
-| **Factory bank** | 44 dark-ambient sounds | The same 44 sounds, the same settings, with neon-noir names (NEON PAD, DATA BELL, ACID RAIN …); the choir TYPEs renamed ANDROID, GHOST, MEGACITY |
+| **Factory bank** | 44 dark-ambient sounds | 44 new sounds, new settings and names, made for the lane: basses, plucks and hits that cut cleanly, pads, drones, digital textures (SUB PULSE, BYTE PLUCK, DATA FOG, MODEM TALK …); the choir TYPEs renamed ANDROID, GHOST, MEGACITY |
 | **Scales** | 16 | IWATO, WHOLE TONE, INSEN, HIRAJOSHI in place of HUNGARIAN MINOR and DOUBLE HARMONIC |
 | **Editor** | Sounds, samples, patterns, song, backup | Each step's glitch; slots' glitches (protocol objects 12–15) in IMPORT, SEND, PREVIEW and BACKUP |
 

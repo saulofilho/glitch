@@ -7,7 +7,7 @@ New to GL!TCH? Start with [First steps](docs/FIRST-STEPS.md): from switching it 
 **GL!TCH is a fork of [GR!MM](https://github.com/GRiMMBIENT/grimm) 3.0**, and most of what this manual describes is
 GR!MM's: the engines, the sequencer, the effects, GENERATE, PERFORM, the themes EYE, BRUTAL and MINIMAL, the editor.
 What GL!TCH adds is **the glitch lane** (a glitch written into any step: [Sequencer](#7-sequencer-seq-play-rec)), the
-**GLITCH theme** (the landscape on HOME and at start-up), neon-noir names for GR!MM's factory sounds (the sounds themselves are GR!MM's) and four scales. Where this manual
+**GLITCH theme** (the landscape on HOME and at start-up), a factory bank of its own (44 new sounds) and four scales. Where this manual
 says *GR!MM 1.0* or *2.0*, it means that engine's earlier versions: their projects, sounds and backups still load.
 
 ![GL!TCH HOME screen](docs/screens/home.png)
@@ -52,7 +52,7 @@ says *GR!MM 1.0* or *2.0*, it means that engine's earlier versions: their projec
 - **MIDI:** the **TRS jack is a MIDI input** now; **MIDI clock** in (USB or TRS) and out (USB): SYSTEM 2's **CLOCK**; MIDI CHANNEL **CH n > SEL** plays the selected track from one channel. See [System](#11-system-hold-home).
 - **Faster playing:** **hold SEL + OCT+** switches the track's LATCH; **hold REC** (~1 s) clears the track's pattern; SYSTEM 3's **LATCH** decides whether a sound you load brings its own LATCH or always starts unlatched; SYSTEM 3's **VELOCITY** lets MIDI notes play as loud as they were played; SOURCE's **GLIDE** slides each note from the one before.
 - **PHASE's LINE 2:** a new page after SOURCE on PHASE tracks gives the second line its own **WAVE** and **DCW**, **RING** (line 1 × line 2) and **NOISE**, as on a Casio CZ; the **PHASE ENV** page after it adds a DCW envelope and a pitch envelope to every note. See [Sounds](#3-sounds-edit).
-- **VOICE choirs from real singers:** the VOICE source has a **TYPE** (SOURCE page, KNOB 3): SOLO (one voice, as in 1.0), or a choir of six singers on every note, made from recordings of real singers: ANDROID, GHOST or MEGACITY (GR!MM's GREGORIAN, NUNS, CATHEDRAL). Four choir sounds use them: GREGORIAN (set to FIFTH chords: switch chord mode on to hear parallel fifths), PLAINCHANT, CATHEDRAL CHOIR and NUNS. See [Sounds](#3-sounds-edit).
+- **VOICE choirs from real singers:** the VOICE source has a **TYPE** (SOURCE page, KNOB 3): SOLO (one voice, as in 1.0), or a choir of six singers on every note, made from recordings of real singers: ANDROID, GHOST or MEGACITY (GR!MM's GREGORIAN, NUNS, CATHEDRAL). Three factory sounds use them: LOW ORACLE (ANDROID, set to FIFTH chords: switch chord mode on to hear parallel fifths), CHOIR.EXE (GHOST) and VOCODER LINE (MEGACITY). See [Sounds](#3-sounds-edit).
 - **GENERATE:** hold FX and tap a black key to let a track play random notes of the scale by itself, in three moods (DRIFT, PULSE, STORM), each track with its own mode, octave and range, shown on the PERFORM screen. See [Performance](#10-performance-hold-fx).
 - **MIXER 1 as six tiles:** LEVEL with a live meter, the DELAY, REVERB and GRAIN sends, and two new per-track sends, **TAPE** and **DRIVE**. TAPE now works per track: only the tracks whose TAPE tile is up go through the tape (0 = untouched), and its **WOW** is random tape slips instead of a steady wobble. See [HOME](#2-home).
 - **Warnings:** HOME shows a **CUT** in the accent colour under a track whose filter is closed and **DRY** under a track whose FX is at 0; SYSTEM 2 counts **USB REC DROPS**; the header says **CPU FULL: NOTE DROPPED** when the FM-1 has too much to play. See [HOME](#2-home) and [System](#11-system-hold-home).
@@ -578,14 +578,18 @@ Turn **PRESETS** to step through them by category, then your own.
 
 | Category | Sounds |
 |---|---|
-| PAD | Neon Pad, Rain Veil, Ice Hall, Last Neon, Neon Moss, Black Chrome |
-| DRONE | Sub Drone, City Abyss, Conduit, Grid Hum, Static Ghost, Deep Grid |
-| BELL | Data Bell, Neon Chime, Pipe Gong, Glass Wire, Bowed Cable, Terminal |
-| VOICE | Android Ghost, Androids, Synth Whisper, Night Vigil, Hollow Signal, Android, Ghost Line, Megacity Choir, Choir Ghost |
-| ORGAN | Noir Organ, Neon Chapel |
-| KEYS | Pixel Harpsi, Data Box, Megacity Keys, Chrome Piano, Glitch Lead, Neon Lamp, Data Pluck, Wire Pluck, CRT Glow |
-| OTHER | Cable Strings, CS80 Brass, Siren Horn, Cello Night, Sorrow Wires |
-| TEXTURE | Acid Rain |
+| DRONE | Hum 60 Hz, Null Field, Transformer, Carrier Wave |
+| PAD | Static Pad, Data Fog, Chorus Haze, Scan Lines, Soft Buffer, Memory Leak |
+| BELL | Ping, Ring Mod, Steel Grid, Chime Error, Sine Drops |
+| ORGAN | Cheap Organ, Burnt-Out Organ |
+| KEYS | Byte Pluck, Square Stab, Phase Lead, Hyper Saw, Glass Keys, Toy Piano, Digi Harp, Chip Lead |
+| BASS | Sub Pulse, Rubber Bass, FM Growl, Zap Bass, Wobble Unit, Kick Bass |
+| TEXTURE | Noise Floor, Modem Talk, Static Rain, Scramble, Dead Pixels |
+| VOICE | Robot Vowels, Talk Box, Vocoder Line, Choir.EXE, Low Oracle |
+| OTHER | Data Tom, Tick, CZ Brass |
+
+GL!TCH's own bank, made for the glitch lane: basses, plucks and hits short enough for a stutter or a chop to cut cleanly,
+pads and drones to tear, and digital textures. The rows are in PRESETS' order.
 
 ---
 
@@ -628,7 +632,7 @@ Turn **PRESETS** to step through them by category, then your own.
 - **Your sounds, slots A–D, settings and samples survive firmware updates.**
 - **CPU FULL: NOTE DROPPED:** the FM-1 has too much to play at once. It lets go of fading and generated notes first and keeps the notes you hold and the latched ones.
 - **After an unexpected restart** the header says why for a moment at power-on: `WATCHDOG RESET` (the FM-1 froze and restarted itself) or `LOW VOLTAGE RESET` (the power supply dipped).
-- **Factory sounds never switch chord mode on** when you load them. ANDROID, MEGACITY CHOIR and CHOIR GHOST have their chord type set (ANDROID: FIFTH), so hold SEL to hear them as chords.
+- **Factory sounds never switch chord mode on** when you load them. STATIC PAD, DATA FOG, CHORUS HAZE, SCAN LINES, SOFT BUFFER, MEMORY LEAK, the four drones, VOCODER LINE, CHOIR.EXE and LOW ORACLE have their chord type set (LOW ORACLE: FIFTH), so hold SEL to hear them as chords.
 - **Loudness:** GR!MM 2.0 keeps 6 dB of headroom: up to three quarters of MASTER everything plays 6 dB quieter than in 1.0 (sounds and projects are unchanged, only the output), and the last quarter of MASTER brings it back up to 1.0's level. A limiter at the very end means the output never clips, whatever LEVEL, chords or DRIVE do; at the top of MASTER the loudest chords are limited a little.
 - **MIDI IN:** over USB, and on the **TRS jack** (3.5 mm, MIDI IN only) with a TRS-to-DIN MIDI adapter. (TRS adapters come in different wirings; which one the FM-1's jack needs is still being tested, and this manual will say once it's confirmed.) Notes and CCs from the jack go exactly where USB's do (MIDI CHANNEL, MIDI LEARN); SysEx from the jack is ignored.
 - **Flash chip:** the FM-1 stores your work in a small flash chip, and some units have a newer one (UC25HQ80) than others (P25Q80). GR!MM 3.0 works with both: the app, the USB rescue and the update installer accept either, and a slow or busy chip makes the FM-1 wait a little longer, then reset the chip and restart, instead of freezing.

@@ -183,13 +183,13 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
   const back = await cl.get(OBJ.SND + 5, 64);
   check(eq([...back], [...rec]) && JSON.stringify(parseSound(back, meta)) === JSON.stringify(s), "editor: a sound edited, sent, read back as edited");
   {                                                          // (GR!MM 2.0: VOICE's TYPE in byte 18: the choirs' read; set, sent, read back)
-    const ty = [40, 41, 42, 43].map((i) => parseSound(Uint8Array.from(meta.factory[i].rec), meta).vtype);
-    const v = parseSound(Uint8Array.from(meta.factory[40].rec), meta);
+    const ty = [36, 37, 38].map((i) => parseSound(Uint8Array.from(meta.factory[i].rec), meta).vtype);
+    const v = parseSound(Uint8Array.from(meta.factory[36].rec), meta);
     v.vtype = 2, v.name = "TYPE TEST";
     const vr = buildRecord(v);
     await cl.put(OBJ.SND + 6, vr, info.fmt);
     const vb = parseSound(await cl.get(OBJ.SND + 6, 64), meta);
-    check(ty.join() === "1,1,3,2" && vb.vtype === 2 && vb.k[1] === v.k[1] && parseSound(Uint8Array.from(meta.factory[0].rec), meta).vtype === 0,
+    check(ty.join() === "3,2,1" && vb.vtype === 2 && vb.k[1] === v.k[1] && parseSound(Uint8Array.from(meta.factory[0].rec), meta).vtype === 0,
           `editor: VOICE's TYPE read (the choirs: ${ty.join()}), set, sent, read back (${vb.vtype}); other sounds SOLO`);
   }
   const b1 = await makeBackup(cl, info);
@@ -397,7 +397,7 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
       for (const gv of [0, 1, 64, 127]) { g.glide = gv; const b = await live(2, g); if (b.glide !== gv || b.eng !== eng || b.latch !== g.latch) ok = false, bad += ` ${eng}:${gv}`; }
     }
     check(ok, `editor: SOUND EDITOR: GLIDE live on every one of the 7 sources, read back${bad}`);
-    const vo = parseSound(Uint8Array.from(meta.factory[40].rec), meta);
+    const vo = parseSound(Uint8Array.from(meta.factory[36].rec), meta);
     ok = true;
     for (let ty = 0; ty < 4; ty++) { vo.vtype = ty; const b = await live(2, vo); if (b.vtype !== ty || b.eng !== 3) ok = false; }
     check(ok, "editor: SOUND EDITOR: VOICE TYPE SOLO, GREGORIAN, NUNS, CATHEDRAL live, read back");
@@ -821,7 +821,7 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
   check(info.firmware === "3.0-dev" && meta.version === "3.0-dev" && info.factory === 44 && meta.factory.length === 44 && /EDITOR 3\.0/.test(html) && !/EDITOR 2\.0/.test(html) &&
         /"FIRMWARE", "GL!TCH " \+ i\.firmware/.test(js) && /\["FACTORY SOUNDS", i\.factory\]/.test(js),
         `editor page: CONNECT shows GL!TCH ${info.firmware} and ${info.factory} factory sounds; the header EDITOR 3.0`);
-  const names = meta.factory.map((x) => x.name), choirs = ["ANDROID", "GHOST LINE", "MEGACITY CHOIR", "CHOIR GHOST"];   // (GL!TCH's four choirs)
+  const names = meta.factory.map((x) => x.name), choirs = ["VOCODER LINE", "CHOIR.EXE", "LOW ORACLE"];   // (GL!TCH's three choirs)
   const srcs = meta.factory.map((x) => meta.engines[parseSound(Uint8Array.from(x.rec), meta).eng].name);
   check(names.length === 44 && new Set(names).size === 44 && choirs.every((c) => names.some((n) => n.toUpperCase() === c)) &&
         names.some((n) => n.length > 12) && srcs.every(Boolean) && /slotBox\(f, slotLabel/.test(js) && /el\("small", \{ cls: "src" \}/.test(js) &&

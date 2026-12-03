@@ -69,7 +69,7 @@ def now(probes):
     return [int(p.split(" glitch ")[1].split()[0]) for p in probes]
 
 
-BASE = [(6000, "enc 6 7"), (6300, f"keys {CHORD:#x}"), (PLAY, "btn 12")]   # NEON PAD, a chord held, PLAY
+BASE = [(6000, "enc 6 7"), (6300, f"keys {CHORD:#x}"), (PLAY, "btn 12")]   # CHORUS HAZE (a pad), a chord held, PLAY
 END = PLAY + 16 * STEP + 400
 
 ref, _ = run("ref", BASE, END)
