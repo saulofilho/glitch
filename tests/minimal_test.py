@@ -209,8 +209,8 @@ STAGE = {"source", "perform", "mix2", "levels", "sounds", "projects", "gensave",
          "env", "lfo", "pdline", "pdenv", "tape", "grain", "delay", "space", "master", "drive", "sound",                                 # (stage 2b)
          "fmalgo", "fmop", "scale", "chord", "arp", "system", "sys2"}                                                                   # (stage 2c: every page but HOME's own, MIXER 1 and SEQ GRID: EYE's layout)
 check("the pages MINIMAL draws with BRUTAL's shared picture code (brutalp.c's bp_min_page) are the ones this test knows: " + " ".join(sorted(SHARED)), SHARED == STAGE, f"{sorted(SHARED ^ STAGE)}")
-check("every page is MINIMAL's own or the shared one but MIXER 1 and SEQ GRID (EYE's layout, kept exactly, in MINIMAL's colours and fonts) and TRACK (no page): "
-      "HOME, " + str(len(SHARED)) + " shared", set(PGN) - SHARED - {"home"} == {"mix1", "grid", "track"}, str(sorted(set(PGN) - SHARED - {"home"})))
+check("every page is MINIMAL's own or the shared one but MIXER 1, SEQ GRID and GL!TCH's GLITCH (EYE's layout, kept exactly, in MINIMAL's colours and fonts) and TRACK (no page): "
+      "HOME, " + str(len(SHARED)) + " shared", set(PGN) - SHARED - {"home"} == {"mix1", "grid", "glitch", "track"}, str(sorted(set(PGN) - SHARED - {"home"})))
 pf = film("pages", [(BOOT + 500 * n, f"page {n}") for n in range(N)], BOOT + 500 * N + 300, EM0)
 bad_pages = []
 for n in range(N):

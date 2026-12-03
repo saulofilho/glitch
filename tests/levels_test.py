@@ -107,8 +107,8 @@ check("HOME held: SYSTEM, SYSTEM 2, SYSTEM 3 and round again, no LEVELS among th
 check("EDIT, then HOME: HOME's first page", page(pr[2400]) == PG_HOME)
 ev = [(500, "probe")] + [x for k in range(3) for x in tap(600 + 200 * k, 10)] + [(1300, "probe")] + [x for k in range(3) for x in tap(1400 + 200 * k, 11)] + [(2100, "probe")]
 pr, sl, _ = run("round3", ev, 2300)
-check("the ARP and SEQ buttons' rounds are as they were (ARP 1 page, SEQ's GRID and PATTERN SETTINGS)",
-      page(pr[500]) == PG_HOME and page(pr[1300]) == 14 and page(pr[2100]) == 15, f"{page(pr[1300])} {page(pr[2100])}")
+check("the ARP and SEQ buttons' rounds are as they were (ARP 1 page; SEQ's GRID, GL!TCH 3.0's GLITCH, PATTERN SETTINGS: the third tap PATTERN)",
+      page(pr[500]) == PG_HOME and page(pr[1300]) == 14 and page(pr[2100]) == 16, f"{page(pr[1300])} {page(pr[2100])}")
 
 # ---- the slabs, the header, the knobs: each moves only its own track's level
 base = [(600, "btn 8"), (800, "btn 8"), (1000, "btn 8"), (1200, "probe")]

@@ -109,6 +109,8 @@ python3 tests/chordvoice_test.py build/host/grimm
 python3 tests/theme_test.py build/host/grimm
 # GL!TCH 3.0: the glitch lane (a step's glitch on the output for its length: the eight, the chance, mute, STOP, saves, slots, COPY)
 python3 tests/glitch_test.py build/host/grimm
+# GL!TCH 3.0: the lane on the unit (the GLITCH page after GRID, SEQ + G4 SCATTER / A4 UNGLITCH, undo, the landscape torn while one fires)
+python3 tests/glitch_page_test.py build/host/grimm
 # GL!TCH: its theme, GLITCH (HOME's landscape, the boot, THEME GLITCH the first time)
 python3 tests/glitch_theme_test.py build/host/grimm
 # GR!MM V3.0 THEMES, stage 1: BRUTAL: THEME saved and read before the boot screen, HOME, the knob blocks, messages, chips, every page in its frame, the polygon and line drawing (tests/brutal_test.py)

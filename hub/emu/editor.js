@@ -11,7 +11,7 @@ import { Client, MidiTransport, VirtualFM1, LiveSender, findFM1, HEAD, CMD, OBJ,
          recordOk, parseSound, buildRecord, soundTitle, makeBackup, checkBackup, restoreBackup, makeSlot, noteFromName,
          sampleName, noteName, pack7, hex, SET_V1, SET_V2, MCH_NAMES, CLOCK_NAMES, settingsOf, withSettings,
          sameSettings, FX_PAGES, FT_NAMES, checkSamples, restoreSamples, VOICE_TYPES, LINE2_WAVES, V2_SOUND_CONTROLS, PHASE_PD0,
-         glideText, decayText, pctText, PITCH_TEXT, SEQ, DIV_NAMES, MODE_NAMES, emptyPattern, emptyStep, patternsFromSlot,
+         glideText, decayText, pctText, PITCH_TEXT, SEQ, DIV_NAMES, MODE_NAMES, emptyPattern, emptyStep, patternsFromSlot, GLITCHES, withGlitches, packGlitches,
          patternsFromWork, slotWithPatterns, slotFromWork, slotTrack, patternFile, parsePatternFile, recallScript, stopScript,
          BTN_PLAY, b64, recWrite, recRest, recTie, makeGrouper, pcKeyNote, SONG, emptySong, readSong, sendSong, songSupported,
          songLength, songToFile, songFromFile } from "./editor_core.js";
@@ -925,7 +925,7 @@ function sqCell(i) {                                         // one step's butto
   const b = $("sq-grid").children[i], p = sqPat(), s = p.st[i];
   b.className = "sqs" + (i >= p.steps ? " out" : "") + (s.note ? " has" : "") + (i === sq.s ? " sel" : "");
   b.textContent = "";
-  el("small", {}, b, `${i + 1}${s.chord ? "C" : ""}${s.lmask ? "L" : ""}`);
+  el("small", {}, b, `${i + 1}${s.chord ? "C" : ""}${s.lmask ? "L" : ""}${s.gl & 15 ? "G" : ""}`);   // (GL!TCH 3.0: G a glitch)
   b.append(s.note ? noteName(s.note) : "OFF");
 }
 function sqChanged(i) { sq.dirty = true; if (i !== undefined) sqCell(i); sqStatus(); drawSqTabs(); }
@@ -974,6 +974,15 @@ function drawSqStep() {                                      // the selected ste
   control(g, "CHANCE", 0, 100, () => s.chance, hot((v) => { s.chance = v; }), (v) => `${v}%`, true);
   choice(g, "RATCHET", ["1 HIT", "2 HITS", "3 HITS", "4 HITS"], () => s.ratchet - 1, hot((v) => { s.ratchet = v + 1; }), true);
   control(g, "LENGTH", 1, 64, () => s.len, hot((v) => { s.len = v; }), (v) => `${v} ${v === 1 ? "STEP" : "STEPS"}`, true);
+  const gg = el("div", { cls: "grp" }, box);                 // (GL!TCH 3.0) the step's glitch: on the whole output for the step's LENGTH
+  el("h3", {}, gg, "GLITCH");
+  choice(gg, "GLITCH", GLITCHES, () => (s.gl || 0) & 15, hot((v) => {
+    const was = s.gl || 0;                                   // (from NONE: always; else its chance kept)
+    s.gl = v ? v | (was & 15 ? was & 0xf0 : 0xf0) : 0;
+    drawSqStep();
+  }), true);
+  control(gg, "GLITCH CHANCE", 0, 15, () => (s.gl || 0) >> 4, hot((v) => { s.gl = ((s.gl || 0) & 15) | v << 4; }),
+          (v) => `${Math.floor((v + 1) * 100 / 16)}%`, true);
   const c = el("div", { cls: "grp" }, box);
   el("h3", {}, c, "CHORD STEP");
   const tg = el("button", { cls: "toggle" + (s.chord ? " on" : "") }, c, s.chord ? "CHORD STEP ON" : "CHORD STEP OFF");
@@ -1010,6 +1019,10 @@ function drawSeq() {
   if (!meta) return;
   drawSqTabs(), drawSqTrack(), drawSqGrid(), drawSqStep(), drawSong(), sqStatus(), sqRecStatus();
 }
+async function getGlitches(client, k) {                      // (GL!TCH 3.0) slot k's glitches (object 12 + k), null: a firmware without them
+  try { return await client.get(OBJ.SLGL + k, SEQ.GL_LEN); } catch (e) { if (e.rc === undefined) throw e; return null; }
+}
+const hasGlitches = (pats) => pats.some((p) => p.st.some((s) => s.gl & 15));
 const sqNeedsV2 = () => {
   if (conn.info.slotSize !== SEQ.SLOT_LEN) throw new EditorError("THIS FM-1'S SLOTS ARE NOT GL!TCH'S: THE SEQUENCER NEEDS GL!TCH 2.0 OR LATER", 0);
 };
@@ -1017,7 +1030,7 @@ $("sq-import").onclick = () => job("IMPORT SLOT", async () => {
   sqNeedsV2();
   const k = +$("sq-slot").value, b = await conn.client.get(OBJ.SLOT + k, SEQ.SLOT_LEN);
   if (!b[0]) throw new EditorError(`SLOT ${"ABCD"[k]} IS EMPTY: NOTHING TO IMPORT`, 0);
-  setSq(patternsFromSlot(b), [0, 1, 2, 3].map((t) => slotTrack(b, t)), `SLOT ${"ABCD"[k]} OF THE ${conn.kind === "virtual" ? "VIRTUAL " : ""}FM-1`, false);
+  setSq(withGlitches(patternsFromSlot(b), await getGlitches(conn.client, k)), [0, 1, 2, 3].map((t) => slotTrack(b, t)), `SLOT ${"ABCD"[k]} OF THE ${conn.kind === "virtual" ? "VIRTUAL " : ""}FM-1`, false);
   return `SLOT ${"ABCD"[k]} IMPORTED: THE FOUR PATTERNS ARE IN THE GRID`;
 });
 $("sq-now").onclick = () => job("IMPORT", async () => {
@@ -1045,7 +1058,8 @@ $("sq-send").onclick = () => {
     }
     const next = slotWithPatterns(cur, sq.pats);
     await conn.client.canWrite(OBJ.SLOT + k, next, conn.info.fmt);   // (refused while the FM-1 plays or sounds: before anything is done)
-    const old = empty ? [0, 1, 2, 3].map(() => emptyPattern(16)) : patternsFromSlot(cur);
+    const oldGl = await getGlitches(conn.client, k);
+    const old = empty ? [0, 1, 2, 3].map(() => emptyPattern(16)) : withGlitches(patternsFromSlot(cur), oldGl);
     download(`grimm-slot-${L}-backup-${stamp()}.json`, JSON.stringify(patternFile(old, { slot: L, was: empty ? "empty" : "used",
       firmware: conn.info.firmware, slotBytes: b64(cur) })));
     await conn.client.put(OBJ.SLOT + k, next, conn.info.fmt, progress);
@@ -1054,6 +1068,12 @@ $("sq-send").onclick = () => {
     const same = (a, b, from, to) => a.subarray(from, to).every((x, i) => x === b[from + i]);
     if (!same(cur, back, 0, SEQ.SLOT_SEQ) || !same(cur, back, SEQ.SLOT_END, SEQ.SLOT_LEN))
       throw new EditorError(`SLOT ${L}'S SOUNDS OR MIX CHANGED: RESTORE FROM THE BACKUP FILE`, 0);
+    if (oldGl) {                                             // (GL!TCH 3.0: the glitches, beside the slot, read back)
+      const gl = packGlitches(sq.pats);
+      await conn.client.put(OBJ.SLGL + k, gl, conn.info.fmt, progress);
+      const gb = await conn.client.get(OBJ.SLGL + k, SEQ.GL_LEN);
+      if (gb.some((x, i) => x !== gl[i])) throw new EditorError(`SLOT ${L}'S GLITCHES DID NOT READ BACK AS SENT`, 0);
+    } else if (hasGlitches(sq.pats)) say("THIS FM-1 HAS NO GLITCH LANE (GL!TCH 3.0): THE PATTERNS WERE SENT WITHOUT THEIR GLITCHES");
     sq.dirty = false, sq.from = `SLOT ${L} OF THE ${conn.kind === "virtual" ? "VIRTUAL " : ""}FM-1`, sq.trk = [0, 1, 2, 3].map((t) => slotTrack(back, t));
     drawSeq();
     return `SLOT ${L} WRITTEN AND READ BACK (THE SOUNDS AND MIX AS THEY WERE; A BACKUP FILE IS DOWNLOADED). ON THE FM-1: HOLD SAVE + ${SQ_SLOT_KEY[k]}`;
@@ -1164,6 +1184,7 @@ $("sq-preview").onclick = async () => {
         await sleep(500);
       }
     }
+    if (await getGlitches(ec, k)) await ec.put(OBJ.SLGL + k, packGlitches(sq.pats), fmt);   // (GL!TCH 3.0: the glitches beside it)
     await engRun(recallScript(k, true));
     await sleep(200);
     sqPlayState();

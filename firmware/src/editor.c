@@ -27,7 +27,8 @@
  * header, data and all (GET only: a backup's; a restore writes them as an upload, 11..13); 16..79 the user's sounds
  * 1..64; 80.. the factory sounds (GET only; up to 127: an object is one 7-bit byte). (V3.0) 11 the song: the chain's 16
  * steps, MODE, as the autosave packs them (store.c pk_song, SONG_PK bytes); a PUT of it applies at once (no flash: the
- * autosave keeps it) and is refused (ER_STOP) only while the sequencer plays.
+ * autosave keeps it) and is refused (ER_STOP) only while the sequencer plays. (GL!TCH 3.0) 12..15 slots A..D's glitch lanes
+ * (GL_ALL: 64 a track, a byte a step), kept beside the slots in their stream; a PUT of one saved as a slot's is.
  * A PUT's bytes gather in store.c's sector image (st_img: free between saves; a reply is made in its last KiB); it
  * commits only when the sequencer stands and nothing sounds, its CRC, size, format and contents checked, through
  * store.c's saves (each written sector read back); refused, nothing changes. While a PUT is open (15 s after its last
@@ -39,7 +40,7 @@
 enum { ED_INFO = 20, ED_GET = 21, ED_PUT = 22, ED_TRACK = 23, ED_CPU = 24, ED_EFFECTS = 25 };
 static const uint8_t ED_FXPG[6] = {PG_TAPE, PG_GRAIN, PG_DELAY, PG_SPACE, PG_MASTER, PG_DRIVE};   /* (FX's i / 4) */
 #define ED_SND7 74u                             /* a sound (64 B) in pack7 */
-enum { EO_SET = 0, EO_SLOT = 1, EO_SMP = 5, EO_WORK = 9, EO_LOG = 10, EO_SONG = 11, EO_SND = 16, EO_FACT = 80 };
+enum { EO_SET = 0, EO_SLOT = 1, EO_SMP = 5, EO_WORK = 9, EO_LOG = 10, EO_SONG = 11, EO_SLGL = 12, EO_SND = 16, EO_FACT = 80 };
 _Static_assert(EO_SMP + SMP_SLOTS <= EO_SND && EO_FACT + SND_NFACT <= 128u, "the editor's objects: one 7-bit byte each");
 enum { ER_OK, ER_ARGS, ER_BAD, ER_STOP, ER_FLASH, ER_NOBEGIN };   /* rc: arguments, the object (CRC, size, format,
                                                  * contents), stop / silence first, the flash, no BEGIN (or 15 s old) */
@@ -61,6 +62,7 @@ static uint32_t ed_size(uint32_t o)             /* object o's size (0: none) */
     if (o == EO_WORK) return ed_open() ? 0u : WORK_PK;   /* (rc9: GET only; not while a PUT's bytes are in st_img) */
     if (o == EO_LOG) return sizeof clog + 4u;
     if (o == EO_SONG) return SONG_PK;
+    if (o >= EO_SLGL && o < EO_SLGL + 4u) return GL_ALL;
     return 0;                                  /* (V2: a sample slot: its header, data; not ready: none) */
 }
 static const uint8_t *ed_bytes(uint32_t o)      /* object o as it is now (0: no flash) */
@@ -83,6 +85,7 @@ static const uint8_t *ed_bytes(uint32_t o)      /* object o as it is now (0: no 
         memcpy(st_img + 4, clog, sizeof clog);
         return st_img;
     }
+    if (o >= EO_SLGL && o < EO_SND) return slot_gl[o - EO_SLGL];   /* (GL!TCH 3.0) */
     if (o >= EO_SMP && o < EO_SND) return sample_flash() ? sample_flash() + (o - EO_SMP) * SMP_SLOT_SIZE : 0;
     if (o < EO_SND) return slots[o - EO_SLOT];
     if (o < EO_FACT) return save_flash(0) ? save_flash(0) + (o - EO_SND) * SND_SIZE : 0;
@@ -161,6 +164,17 @@ static uint32_t ed_commit(uint32_t o)
         if (playing) return ER_STOP;
         uk_chain(ED_RX), song_mode = ED_RX[16];
         hd_say("EDITOR: SONG SET");
+        return ER_OK;
+    }
+    if (o >= EO_SLGL && o < EO_SND) {           /* (GL!TCH 3.0) a slot's glitches: each a glitch there is, then into the stream */
+        uint32_t k;
+        for (k = 0; k < GL_ALL; k++)
+            if ((ED_RX[k] & 15u) >= NGL) return ER_BAD;
+        memcpy(slot_gl[o - EO_SLGL], ED_RX, GL_ALL);
+        slot_dirty |= 1u << (o - EO_SLGL);
+        if (slots_save()) return ER_FLASH;
+        put_s(m, "EDITOR: SLOT A GLITCHES"), m[13] = (char)('A' + o - EO_SLGL);
+        hd_say(m);
         return ER_OK;
     }
     if (o < EO_SND) {                           /* a slot: used or not, then into the stream (its sectors read back) */
@@ -303,7 +317,7 @@ static int ed_frame(const uint8_t *f, uint32_t n, int silent)
         r[0] = (uint8_t)op, r[1] = (uint8_t)o;
         if (op == 0u) {                         /* BEGIN: fmt, len (5), crc (5) */
             uint32_t len = n >= 13u ? ed_rd35(f + 3) : 0u;
-            if (n < 13u || !ed_size(o) || o >= EO_FACT || (o >= EO_SMP && o < EO_SND && o != EO_SONG) || f[2] != ED_FMT ||
+            if (n < 13u || !ed_size(o) || o >= EO_FACT || (o >= EO_SMP && o < EO_SLGL && o != EO_SONG) || f[2] != ED_FMT ||
                 (len != ed_size(o) && !(o == EO_SET && len + 2u >= sizeof set && len < sizeof set))) rc = ER_ARGS;
                                                 /* (the settings: V1.0's, V2's version 2 too, a backup of then) */
             else if (o == EO_SONG ? playing : !silent) rc = ER_STOP;   /* (the song: no flash, so only the playing) */

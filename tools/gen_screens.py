@@ -42,6 +42,11 @@ SCREENS = {
     "arp": ([(B, "btn 10")], B + 1500),
     "seq": ([(B, "btn 11"), (B + 200, "down 11"), (B + 400, "keys 0x4"), (B + 500, "keys 0"), (B + 600, "up 11")],
             B + 2000),                                                     # (GRID, a RANDOM pattern: SEQ held + G3)
+    "glitch": ([(B, "btn 11"), (B + 200, "down 11"), (B + 300, "keys 0x4"), (B + 400, "keys 0"), (B + 450, "keys 0x4000"),
+                (B + 550, "keys 0"), (B + 600, "up 11"), (B + 800, "btn 11"), (B + 1000, "enc 2 6"), (B + 1200, "enc 3 9")],
+               B + 2000),                                                  # (GLITCH: a RANDOM pattern SCATTERed, step 1 CHOP)
+    "home-glitch": ([(B, f"enc 6 {PAD}"), (B + 200, "btn 12")] + CHORD, B + 2000,
+                    {"GRIMM_GL": ",".join(f"1.{k}=0xF5" for k in range(1, 17))}),   # (HOME while the lane's CRUSH fires: torn)
     "save": ([(B, "btn 9")], B + 1500),
     "song": ([(B, "btn 7")], B + 1500),
     "tape": ([(B, "btn 2")] + CHORD, B + 2000),
@@ -53,13 +58,13 @@ SCREENS = {
 
 
 def shoot(name):
-    ev, at = SCREENS[name]
+    ev, at, env = (SCREENS[name] + ({},))[:3]
     OUT.mkdir(parents=True, exist_ok=True)
     script = OUT / f"{name}.txt"
     ev = sorted([e for e in ev if e[0] < at + 300] + [(at, "probe")], key=lambda x: x[0])
     script.write_text("".join(f"{t} {e}\n" for t, e in ev) + f"{at + 300} end\n")
     r = subprocess.run([str(BIN), str(OUT / name), str(script), "4"], check=True, capture_output=True, text=True,
-                       env=dict(os.environ, GRIMM_THEME="3"))   # (GL!TCH's theme, GLITCH: host mode's default is GR!MM's EYE)
+                       env=dict(os.environ, GRIMM_THEME="3", **env))   # (GL!TCH's theme, GLITCH: host mode's default is GR!MM's EYE)
     page = r.stdout.split(" ui page ")[1].split()[0] if " ui page " in r.stdout else "?"
     im = Image.open(OUT / f"{name}-{at // 250:05d}.ppm").convert("RGB")
     for p in OUT.glob(f"{name}-*.ppm"):

@@ -10,9 +10,15 @@ identity (sounds, scales, hub) and releases.
 - **THEME GLITCH**, the fourth theme and the one GL!TCH opens on: the glitched landscape on HOME and at boot, GL!TCH's
   palette. GR!MM's EYE, BRUTAL and MINIMAL stay, one turn of SYSTEM 3's THEME away.
 - The scales only renamed in 2.0 are back to their names: NATURAL MINOR, DORIAN, MINOR PENTATONIC.
-- **The glitch lane, its engine** (no page on the unit yet): every step can carry a glitch — STUT 16, STUT 32, REVERSE,
-  TAPE STOP, CRUSH, CHOP, THROW, DROP — with a chance of its own; it sounds on the whole output for the step's length.
-  Saved with the project (save version 9) and the slots; COPY / PASTE carry it; older projects load with none.
+- **The glitch lane**: every step can carry a glitch — STUT 16, STUT 32, REVERSE, TAPE STOP, CRUSH, CHOP, THROW, DROP —
+  with a chance of its own; it sounds on the whole output for the step's length. Saved with the project (save version 9)
+  and the slots; COPY / PASTE carry it; older projects load with none.
+- **On the unit:** SEQ → GRID → **GLITCH** → PATTERN SETTINGS: KNOB 1 the selected step's GLITCH, KNOB 2 its CHANCE; the
+  grid marks a step with a glitch with a pink corner. **Hold SEQ + G4: SCATTER** (3–5 steps get a random glitch),
+  **SEQ + A4: UNGLITCH** (the pattern's glitches gone); both undoable (EDIT + OCT-). HOME's landscape tears hard while
+  a glitch fires.
+- **The editor** sets a step's GLITCH and GLITCH CHANCE, marks it G in the grid, reads and sends a slot's glitches with
+  its patterns (new objects 12–15), keeps them in pattern files (`"gl"`, ignored by GR!MM's editor) and in BACKUP.
 
 ## Unreleased
 

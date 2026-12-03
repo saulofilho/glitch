@@ -503,7 +503,7 @@ pp = ptext_run(steps)
 check(f"SOUND with each of the 7 sources, FM ALGO, FM OP, SCALE, CHORD, ARP, GRID, SYSTEM, SYSTEM 2: none of EYE's pixel font drawn ({len(pp)} intervals)", not any(pp), str(pp))
 
 # every page but TRACK (a page there is none of) is BRUTAL's own
-check("every page is BRUTAL's own but TRACK (a page there is none of) and SEQ GRID (EYE's layout, the Baudgirl V93's look: drawn by EYE's code in BRUTAL's colours and fonts)", set(PGN) - NATIVE == {"track", "grid"}, str(sorted(set(PGN) - NATIVE)))
+check("every page is BRUTAL's own but TRACK (a page there is none of), SEQ GRID and GL!TCH's GLITCH (EYE's layout, the Baudgirl V93's look: drawn by EYE's code in BRUTAL's colours and fonts)", set(PGN) - NATIVE == {"track", "grid", "glitch"}, str(sorted(set(PGN) - NATIVE)))
 
 # FM ALGO: all 32 algorithms, six blocks each, the OUT bracket red, nothing outside the picture
 ev = [(6000, f"page {pg('source')}"), (6050, "enc 2 1"), (6100, f"page {pg('fmalgo')}"), (6150, "enc 2 -40")]

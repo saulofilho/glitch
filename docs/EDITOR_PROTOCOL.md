@@ -63,6 +63,8 @@ Request: none. Reply, in order:
 | 5–8 | sample slots 1–4 (GL!TCH V2) | 512 + the data's length | yes | no |
 | 9 | the working project as it is now (GL!TCH V2 rc9; GL!TCH 3.0: the glitches after, bytes 2576–2831) | 2832 | yes | no |
 | 10 | the mix's change log (GL!TCH V2 rc9) | 772 | yes | no |
+| 11 | the song (GR!MM 3.0) | 20 | yes | yes |
+| 12–15 | slots A–D's glitch lanes (GL!TCH 3.0) | 256 | yes | yes |
 | 16–79 | user sounds 1–64 (id 16 + slot) | 64 | yes | yes |
 | 80–123 | factory sounds 1–44 (id 80 + index, in the firmware's order; GR!MM 1.0: 80–119) | 64 | yes | no |
 
@@ -218,7 +220,10 @@ step n's 4 bits in byte 256 + n / 2, the low nibble for even n, the high for odd
 The working project (object 9) ends with the four tracks' glitch lanes: bytes 2576–2831, 64 a track (T1 first), a byte
 a step: bits 0–3 the glitch (0 none, 1 STUT 16, 2 STUT 32, 3 REVERSE, 4 TAPE STOP, 5 CRUSH, 6 CHOP, 7 THROW, 8 DROP), bits
 4–7 its chance (n: (n + 1) / 16, so 15 always). A slot's glitches are kept beside it on the FM-1 but are not part of the
-slot objects (1–4), whose size is unchanged.
+slot objects (1–4), whose size is unchanged: they are objects 12–15 (slot A–D), 256 bytes laid out as above. A PUT of one
+needs silence as a slot's does, is refused (rc 2) if a byte names no glitch (bits 0–3 over 8), and is saved with the
+slots (header "EDITOR: SLOT B GLITCHES"); like a slot, the project playing changes only when the slot is recalled. A
+firmware without the lane (GR!MM, GL!TCH before 3.0) has no such object: a GET answers rc 1.
 
 ## The settings (170 bytes; GR!MM 1.0: 168)
 

@@ -25,7 +25,7 @@ import { Client, VirtualFM1, LiveSender, MidiTransport, findFM1, OBJ, parseSound
          glideText, decayText, pctText, PITCH_TEXT, SEQ, emptyPattern, slotFromWork, slotWithPatterns, patternsFromSlot,
          patternsFromWork, slotTrack, patternFile, parsePatternFile, recallScript, stopScript, BTN_PLAY, chordTable, chordNotes, matchChord,
          recWrite, recRest, recTie, makeGrouper, pcKeyNote, noteName, emptyStep, SONG, emptySong, packSong, parseSong, readSong, sendSong,
-         songSupported, songLength, songToFile, songFromFile } from "./editor_core.js";
+         songSupported, songLength, songToFile, songFromFile, GLITCHES, withGlitches, packGlitches } from "./editor_core.js";
 
 let ex, data, size, started = false, rewinding = false;
 const { instance } = await WebAssembly.instantiate(readFileSync("web/dist/glitch.wasm"), {
@@ -166,7 +166,7 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
     check(refused && a0.every((x, i) => x === a1[i]), "editor: a sample slot (objects 5..8) can't be written as an object");
   }
   const b0 = await makeBackup(cl, info);
-  check(b0.objects.length === 69, `editor: every object read (${b0.objects.length}: settings, slots A-D, 64 sounds)`);
+  check(b0.objects.length === 73, `editor: every object read (${b0.objects.length}: settings, slots A-D, 64 sounds; GL!TCH 3.0: slots A-D's glitches)`);
   {                                                          // a reply missed (a real USB link): the GET asked again
     let n = 0;
     const lossy = { request: async (f, t, q) => { const r = await vf.request(f, t, q); if (f[3] === 21 && ++n % 37 === 0) throw new EditorError("no answer from the FM-1", 97); return r; } };
@@ -638,6 +638,40 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
   vf.step(300);
   vf.ex.web_master(0);
   check((await bit()) === 0 && quiet < 0.0001, `click: SEQ + F#3 again: CLICK off, PLAY is silent (peak ${quiet.toFixed(5)}, PLAY lit before ${litBefore}, after ${litNow})`);
+}
+
+// GL!TCH 3.0's glitch lane in the editor: slots' glitches (objects 12..15), SCATTER on the virtual FM-1 read in the project, the pattern file
+{
+  const vf = await VirtualFM1.create(readFileSync("web/dist/glitch.wasm")), cl = new Client(vf);
+  vf.warmUp();
+  const info = await cl.info(), g0 = await cl.get(OBJ.SLGL + 1, SEQ.GL_LEN);
+  const pats = [0, 1, 2, 3].map(() => emptyPattern(16));
+  pats[0].st[4].gl = 0xf5, pats[2].st[63].gl = 0x38;
+  const gl = packGlitches(pats);
+  await cl.put(OBJ.SLGL + 1, gl, info.fmt);
+  const g1 = await cl.get(OBJ.SLGL + 1, SEQ.GL_LEN), back = withGlitches([0, 1, 2, 3].map(() => emptyPattern(16)), g1);
+  let rc = -1;
+  try { await cl.put(OBJ.SLGL + 2, Uint8Array.from(gl, (x, i) => (i === 9 ? 0x09 : x)), info.fmt); } catch (e) { rc = e.rc; }
+  check(g0.length === 256 && g0.every((x) => x === 0) && g1.every((x, i) => x === gl[i]) && back[0].st[4].gl === 0xf5 &&
+        back[2].st[63].gl === 0x38 && rc === 2 && (await cl.get(OBJ.SLGL + 2, SEQ.GL_LEN)).every((x) => x === 0),
+        `glitch lane: slot B's glitches (object 13) empty at power-on, written and read back (T1 step 5 ${GLITCHES[back[0].st[4].gl & 15]}); one with no such glitch refused (rc ${rc})`);
+  vf.ex.web_buttons(1 << 11), vf.step(80), vf.ex.web_keys(1 << 14), vf.step(80), vf.ex.web_keys(0), vf.step(80);
+  const lit = vf.ex.web_lit_keys() >>> 14 & 1 && vf.ex.web_lit_keys() >>> 16 & 1;
+  vf.ex.web_buttons(0), vf.step(80);
+  const w1 = patternsFromWork(await cl.get(OBJ.WORK, SEQ.WORK_LEN)), n1 = w1[0].st.filter((x) => x.gl & 15).length;
+  vf.ex.web_buttons(1 << 11), vf.step(80), vf.ex.web_keys(1 << 16), vf.step(80), vf.ex.web_keys(0), vf.step(80), vf.ex.web_buttons(0), vf.step(80);
+  const n2 = patternsFromWork(await cl.get(OBJ.WORK, SEQ.WORK_LEN))[0].st.filter((x) => x.gl & 15).length;
+  check(lit && n1 >= 1 && n1 <= 5 && n2 === 0,
+        `glitch lane: SEQ + G4 (SCATTER) on the virtual FM-1: T1 gets ${n1} glitches, read in the project (object 9); SEQ + A4 (UNGLITCH): ${n2}; G4, A4 lit while SEQ is held`);
+  const f = JSON.parse(JSON.stringify(patternFile(pats))), old = JSON.parse(JSON.stringify(f));
+  old.tracks.forEach((t) => delete t.gl);
+  check(f.tracks[0].gl[4] === 0xf5 && f.tracks[0].st[4].length === 10 && parsePatternFile(f)[2].st[63].gl === 0x38 &&
+        parsePatternFile(old).every((p) => p.st.every((x) => x.gl === 0)),
+        "glitch lane: the pattern file keeps the glitches beside the steps (\"gl\"; a step still 10 values); a file without them loads with none");
+  const js = readFileSync("web/editor.js", "utf8");
+  check(/OBJ\.SLGL \+ k, gl, conn\.info\.fmt/.test(js) && /withGlitches\(patternsFromSlot\(b\), await getGlitches/.test(js) &&
+        /ec\.put\(OBJ\.SLGL \+ k, packGlitches\(sq\.pats\)/.test(js) && /"GLITCH CHANCE"/.test(js),
+        "glitch lane: the SEQUENCER page reads a slot's glitches with it, sends them after it (read back), previews them, and edits a step's GLITCH and GLITCH CHANCE");
 }
 
 // the LEVELS page (GR!MM 3.0, HOME's 4th): on the virtual FM-1 (the firmware's own code), through the project (object 9): each knob its own track's LEVEL

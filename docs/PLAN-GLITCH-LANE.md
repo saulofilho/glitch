@@ -1,6 +1,6 @@
 # Plan: GL!TCH 3.0 — the glitch lane
 
-Status: **Phases 1 and 2 built** (on `main`; Phase 1 2026-11-30, Phase 2 2026-12-03); Phases 3–4 not started. Written 2026-11-30 after the FM-1 Firmware Hub feedback on 2.0.2:
+Status: **Phases 1–3 built** (on `main`; Phase 1 2026-11-30, Phases 2 and 3 2026-12-03); Phase 4 not started. Written 2026-11-30 after the FM-1 Firmware Hub feedback on 2.0.2:
 *"It is just Grimm with some slight changes, Grimm is better."*
 
 ## Why
@@ -113,7 +113,29 @@ Building 3.0 on 2.0.2 would leave GL!TCH a version behind for good. The plan reb
 - **Cost:** flash 573,188 of 581,564 B (+2,648; 8,376 left); RAM `.data + .bss` 90,536 of 98,304 B (+1,632); the pool
   +256. CPU not measured on the unit: the lane adds a check a step, and while a glitch sounds the work of the PERFORM
   trick it uses (CRUSH and CHOP: a few operations a sample).
-- **Not yet:** a way to set a glitch on the unit (Phase 3: the GLITCH page); until then only the host's `GRIMM_GL`.
+- **Not yet** (then): a way to set a glitch on the unit — Phase 3.
+
+## Phase 3, as built
+
+- **The GLITCH page** (`grimm.c PG_GLITCH`, the last page number, so MIDI LEARN's saved links keep theirs; in SEQ's
+  round after GRID): KNOB 1 the selected step's GLITCH (– and the eight), KNOB 2 its CHANCE (6–100 %, the byte's 16
+  levels); SELECT moves the step as on GRID; undo, MIDI LEARN (the step learned with the knob) and the step locks
+  (SELECT held) as on GRID. The picture is GRID's, its panel the step's glitch, its chance, the glitch sounding NOW and
+  the pattern's count. A glitch is first set at 100 %.
+- **The grid** (GRID and GLITCH, all four themes: the SEQ pages are EYE's picture in each) marks a step with a glitch
+  with a pink corner.
+- **SEQ held + G4: SCATTER** — 3 to 5 random steps within STEPS get a random glitch at 25–100 %; **SEQ held + A4:
+  UNGLITCH** — the pattern's 64 glitches gone. Undoable (EDIT + OCT-); both keys lit while SEQ is held.
+- **HOME's landscape** (THEME GLITCH) tears hard while a lane's glitch sounds: every row may shift, up to 7 cells (by
+  loudness: up to 3), drawn at once when one starts and when it ends.
+- **The editor:** a step's GLITCH and GLITCH CHANCE, G in the grid; a slot's glitches are new protocol objects 12–15
+  (256 B, GET and PUT, checked: a byte naming no glitch is refused), read with IMPORT SLOT, sent and read back after
+  SEND TO SLOT, used by PREVIEW, kept in BACKUP (a firmware without them: left out); pattern files keep them as a
+  track's `"gl"` (a step still 10 values: GR!MM's editor reads the file).
+- **Tests:** `tests/glitch_page_test.py` (the round; the knobs set the step and it fires; undo; the chance; SCATTER,
+  UNGLITCH, undone; the landscape torn frame by frame while one fires, whole after STOP); `web/test_web.mjs` (objects
+  12–15, SCATTER / UNGLITCH on the virtual FM-1 read through object 9, the pattern file, the page's wiring).
+- **Screens:** `docs/screens/glitch.png` (the page), `docs/screens/home-glitch.png` (HOME torn).
 
 ## Phases (each one approved before it starts)
 

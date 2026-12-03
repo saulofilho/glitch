@@ -73,9 +73,9 @@
  *              the tempo; OCTAVES 1..4; GATE 10..100 %); held: the track's arp on / off (no page change): its keys and
  *              MIDI notes (their chords) arpeggiated, on the sequencer's clock while it plays (arp.c)
  *   SEQ        GRID (the track's 64 steps; KNOB: the selected step's NOTE (all down: OFF), CHANCE, RATCHET,
- *              LENGTH) -> PATTERN SETTINGS (STEPS 1..64, DIVISION 1/4 .. 1/32 and triplets, SWING, PLAY MODE); the
+ *              LENGTH) -> (GL!TCH) GLITCH (the selected step's GLITCH, its CHANCE) -> PATTERN SETTINGS (STEPS 1..64, DIVISION 1/4 .. 1/32 and triplets, SWING, PLAY MODE); the
  *              sequencer: seq.c; held + white keys F3 .. F4: CLEAR, RANDOM, SHIFT LEFT, SHIFT RIGHT, COPY, PASTE, DOUBLE,
- *              MUTATE (the selected track's pattern; undoable; no page change; the eight keys lit); (V2) REC held
+ *              MUTATE, (GL!TCH) G4 SCATTER, A4 UNGLITCH (the selected track's pattern; undoable; no page change; their keys lit); (V2) REC held
  *              ~1 s: the selected track's pattern cleared as CLEAR does, REC as before the press
  *   FX         TAPE -> GRAIN -> DELAY -> SPACE:
  *              TAPE:  WOW, SATURATION, TONE, HISS, over the whole mix (all 0: bypassed)
@@ -1342,7 +1342,7 @@ static char *put_ms(char *s, uint32_t q16)      /* a time, ms in Q16: "5 ms", "1
  * tap opens its first page, again the next (round); SYSTEM is HOME's, held */
 enum { PG_SOUND, PG_SOURCE, PG_ENV, PG_LFO, PG_SCALE, PG_CHORD, PG_SONG, PG_HOME, PG_MIX1, PG_MIX2, PG_SYSTEM,
        PG_SYS2, PG_SOUNDS, PG_PROJECTS, PG_ARP, PG_GRID, PG_PATTERN, PG_TAPE, PG_GRAIN, PG_DELAY, PG_SPACE, PG_PERFORM,
-       PG_TRACK, PG_FMALGO, PG_FMOP, PG_MASTER, PG_DRIVE, PG_SYS3, PG_PDLINE, PG_PDENV, PG_LEVELS, PG_GENSAVE, NPAGE };   /* (the newer last: MIDI LEARN's links keep the pages' numbers they
+       PG_TRACK, PG_FMALGO, PG_FMOP, PG_MASTER, PG_DRIVE, PG_SYS3, PG_PDLINE, PG_PDENV, PG_LEVELS, PG_GENSAVE, PG_GLITCH, NPAGE };   /* (the newer last: MIDI LEARN's links keep the pages' numbers they
                                                  * have; in their button's round by pg_key. TRACK: gone in step 25, its
                                                  * number kept: sys_load moves its links onto HOME) */
 typedef struct {
@@ -1391,13 +1391,16 @@ static const page_t PAGES[NPAGE] = {
                                                  * LINE 2) */
     {"LEVELS", BTN_HOME, 1, 0, 1, {"T1", "T2", "T3", "T4"}},   /* (V3.0: HOME's 4th page, after MIXER 2: KNOB 1..4 are T1..T4's LEVEL, the
                                                  * same value as HOME's VOLUME and MIXER 1's LEVEL; no selected track) */
-    {"GENERATE", BTN_SAVE, 1, 0, 1, {"SLOT", "", "", "ACTION"}},   /* (V3.0: SAVE's third page, after PROJECTS: the four generative slots A..D, each the four tracks' GENERATE; as PROJECTS: LOAD, SAVE, ERASE; gs_do) */
+    {"GENERATE", BTN_SAVE, 1, 0, 1, {"SLOT", "", "", "ACTION"}},
+    {"GLITCH", BTN_SEQ, 1, 1, 1, {"GLITCH", "CHANCE", "", ""}},   /* (GL!TCH 3.0: SEQ's 2nd page, after GRID: the selected step's
+                                                 * glitch and its chance; gl_v) */   /* (V3.0: SAVE's third page, after PROJECTS: the four generative slots A..D, each the four tracks' GENERATE; as PROJECTS: LOAD, SAVE, ERASE; gs_do) */
 };
 static uint32_t pg_key(uint32_t p)              /* its place in its button's round */
 {
     return p == PG_FMALGO ? PG_SOUND * 4u + 1u : p == PG_FMOP ? PG_SOUND * 4u + 2u :
            p == PG_PDLINE ? PG_SOURCE * 4u + 1u : p == PG_PDENV ? PG_SOURCE * 4u + 2u :
-           p == PG_LEVELS ? PG_MIX2 * 4u + 1u : p == PG_GENSAVE ? PG_PROJECTS * 4u + 1u : p * 4u;   /* (V2: PHASE's pages after SOURCE; V3.0: LEVELS after MIXER 2, GENERATE after PROJECTS) */
+           p == PG_LEVELS ? PG_MIX2 * 4u + 1u : p == PG_GENSAVE ? PG_PROJECTS * 4u + 1u :
+           p == PG_GLITCH ? PG_GRID * 4u + 1u : p * 4u;   /* (V2: PHASE's pages after SOURCE; V3.0: LEVELS after MIXER 2, GENERATE after PROJECTS) */
 }
 static int pg_on(uint32_t p)                    /* in its button's round now (FM ALGO, FM OP: an FM track's only) */
 {
@@ -1464,6 +1467,12 @@ static void grid_put(void)                      /* grid_v into the step (main lo
     st->note = (uint8_t)clamp(grid_v[0], 0, 127), st->chance = (uint8_t)clamp(grid_v[1], 0, 100);
     st->ratchet = (uint8_t)clamp(grid_v[2], 1, 4), st->len = (uint8_t)clamp(grid_v[3], 1, SEQ_N);
 }
+static volatile int32_t gl_v[2];                /* (GL!TCH) GLITCH's knobs: the selected step's glitch (GL_) and its
+                                                 * chance (0 .. 15: (n + 1) / 16), out by gl_put */
+static void gl_put(void)
+{
+    grid_step()->gl = (uint8_t)((uint32_t)clamp(gl_v[0], 0, NGL - 1) | (uint32_t)clamp(gl_v[1], 0, 15) << 4);
+}
 static volatile int32_t *knob_param(uint32_t pg, uint32_t k)   /* what KNOB k + 1 turns on page pg (0: nothing) */
 {
     static volatile int32_t *const FX[4][4] = {{&tf_wow, &tf_sat, &tf_tone, &tf_hiss},
@@ -1503,6 +1512,11 @@ static volatile int32_t *knob_param(uint32_t pg, uint32_t k)   /* what KNOB k + 
         grid_v[0] = st->note, grid_v[1] = st->chance, grid_v[2] = st->ratchet, grid_v[3] = st->len;
         return &grid_v[k & 3u];
     }
+    case PG_GLITCH: {                           /* (GL!TCH) the selected step's glitch, its chance */
+        uint32_t g = grid_step()->gl;
+        gl_v[0] = (int32_t)(g & 15u), gl_v[1] = (int32_t)(g >> 4);
+        return k < 2u ? &gl_v[k] : 0;
+    }
     case PG_PATTERN: return k == 0u ? &seq[sel].steps : k == 1u ? &seq[sel].div : k == 2u ? &seq[sel].swing : &seq[sel].mode;
     case PG_SOUNDS: return k == 0u ? &sv_slot : k == 1u ? &sv_cat : k == 2u ? &sv_type : &sv_act;
     case PG_PROJECTS: return k == 0u ? &pj_slot : k == 3u ? &pj_act : 0;   /* (CATEGORY, TYPE: "-") */
@@ -1522,7 +1536,7 @@ static int32_t knob_max(uint32_t pg, uint32_t k)
 {
     static const int32_t GRID_MAX[4] = {127, 100, 4, SEQ_N}, PATT_MAX[4] = {SEQ_N, 7, 127, SEQ_NMODE - 1};
     return pg == PG_SOUND ? sel_engine()->max[k] : pg == PG_SOURCE ? (k == 3u ? 127 : k == 2u ? NVT - 1 : k ? 1 : (int32_t)NENG - 1) :
-           pg == PG_GRID ? GRID_MAX[k] : pg == PG_PATTERN ? PATT_MAX[k] :
+           pg == PG_GRID ? GRID_MAX[k] : pg == PG_PATTERN ? PATT_MAX[k] : pg == PG_GLITCH ? (k ? 15 : NGL - 1) :
            pg == PG_SOUNDS ? (k == 0u ? SND_N - 1 : k == 1u ? NCAT - 1 : k == 2u ? (int32_t)NENG : 2) :
            pg == PG_PROJECTS ? 3 : pg == PG_GENSAVE ? (k == 0u ? 3 : 2) : pg == PG_SCALE ? (k >= 2u ? 1 : k ? NSCALE - 1 : 11) : pg == PG_CHORD ? (k ? NVOICING - 1 : NCHORD - 1) :
            pg == PG_ARP ? (k == 0u ? NARPMODE - 1 : k == 1u ? NARPRATE - 1 : k == 2u ? 4 : 100) :
@@ -1982,7 +1996,7 @@ static void knob_step(uint32_t pg, uint32_t k, int32_t d)   /* KNOB k + 1 on pag
     if (!p) return;
     old = *p;
     if (pg == PG_SOUNDS && k == 0u) { sv_step(d); return; }   /* (SLOT: within TYPE's list) */
-    if (pg == PG_GRID) undo_take(UK_STEP | sel << 8 | (uint32_t)seq[sel].cursor, -1);   /* (undo: a step's edit, */
+    if (pg == PG_GRID || pg == PG_GLITCH) undo_take(UK_STEP | sel << 8 | (uint32_t)seq[sel].cursor, -1);   /* (undo: a step's edit, */
     if (pg == PG_PATTERN && k == 0u) undo_take(UK_LEN | sel, -1);                      /* the pattern's length, */
     if (pg == PG_SOURCE && k == 0u) undo_take(UK_SRC | sel, -1);                       /* a source change, */
     if (pg == PG_SOUND && k == 0u && sel_eng() == ENG_FM) undo_take(UK_SND | sel, -1);   /* FM's PATCH: its edits) */
@@ -1993,6 +2007,7 @@ static void knob_step(uint32_t pg, uint32_t k, int32_t d)   /* KNOB k + 1 on pag
     else *p = clamp(*p + d, lo, hi);
     clog_p(knob_src, pg, p, old);               /* (rc9: a track's mix: logged) */
     if (pg == PG_GRID) grid_put();              /* (the step: its bytes) */
+    if (pg == PG_GLITCH) gl_put();
     if (pg == PG_SOUNDS && k == 2u) sv_step(0);   /* (a new TYPE: SLOT onto its list) */
     if (pg == PG_SOUND && k == 0u && sel_eng() == ENG_FM && *p != old) fm_builtin(sel, *p);   /* (PATCH: the built-in one
                                                  * the track's patch now, its edits gone) */
@@ -2030,7 +2045,7 @@ static void learn_knob(uint32_t pg, uint32_t k) /* a knob turned while LEARN wai
         return;
     }
     learn_to[0] = (uint8_t)pg, learn_to[1] = (uint8_t)k, learn_to[2] = (uint8_t)(PAGES[pg].own ? sel : 0u);
-    learn_to[3] = (uint8_t)(pg == PG_SOUND ? sel_eng() : pg == PG_GRID ? (uint32_t)seq[sel].cursor :
+    learn_to[3] = (uint8_t)(pg == PG_SOUND ? sel_eng() : pg == PG_GRID || pg == PG_GLITCH ? (uint32_t)seq[sel].cursor :
                             pg == PG_SONG && (k == 1u || k == 2u) ? (uint32_t)song_sect :
                             pg == PG_FMOP || (pg == PG_FMALGO && k == 3u) ? (uint32_t)fm_op : 0u);   /* (FM: the operator) */
     learn_st = 2;
@@ -2078,7 +2093,7 @@ static void cc_apply(const uint8_t *L, uint32_t val)   /* a linked CC: its param
     sel = L[3] & 3u, cu = seq[sel].cursor, op = fm_op;   /* (the knob's track, step, section, operator, for this one
                                                  * turn) */
     if (pg == PG_FMOP || (pg == PG_FMALGO && k == 3u)) fm_op = clamp((int32_t)x, 0, 5);
-    if (pg == PG_GRID) seq[sel].cursor = clamp((int32_t)x, 0, SEQ_N - 1);
+    if (pg == PG_GRID || pg == PG_GLITCH) seq[sel].cursor = clamp((int32_t)x, 0, SEQ_N - 1);
     if (pg == PG_SONG && (k == 1u || k == 2u)) song_sect = clamp((int32_t)x, 0, SONG_N - 1);
     if ((p = pg == PG_MIX1 ? mx_link(L) : knob_param(pg, k)) != 0) {   /* (V2: MIXER 1's links as they were) */
         v = knob_min(pg, k) + ((int32_t)val * (knob_max(pg, k) - knob_min(pg, k)) + 63) / 127;
@@ -2256,7 +2271,8 @@ static void lock_turn(uint32_t k, int32_t d)
 /* SEQ held + the white keys F3 .. F4: the selected track's pattern. CLEAR, RANDOM (the SCALE's notes around the
  * keys' octave, some steps OFF), SHIFT LEFT / RIGHT (round within STEPS, with the locks), COPY, PASTE (steps, locks,
  * STEPS; across tracks), DOUBLE (steps 1..STEPS onto STEPS + 1 .., STEPS twice, 64 at most), MUTATE (2 or 3 steps a
- * little: a note a scale step or two on, a step on or off). Each but COPY undoable */
+ * little: a note a scale step or two on, a step on or off). GL!TCH: G4 SCATTER (3 .. 5 steps a glitch), A4 UNGLITCH (the
+ * pattern's glitches gone). Each but COPY undoable */
 static uint8_t clip[SEQ_PK + LOCK_PK + GL_PK];  /* COPY's pattern (packed: its steps, locks, STEPS; GL!TCH: its glitches) */
 static uint32_t clip_ok, tl_rng = 0x6C8E9CF5u;
 static uint32_t tl_rnd(uint32_t n)
@@ -2280,8 +2296,8 @@ static int32_t tl_note(uint32_t c)              /* a note near c, in the SCALE *
 }
 static void seq_tool(uint32_t w, uint32_t base)
 {
-    static const char *const SAY[8] = {"CLEARED", "RANDOM", "SHIFTED LEFT", "SHIFTED RIGHT", "COPIED", "PASTED",
-                                       "DOUBLED", "MUTATED"};
+    static const char *const SAY[10] = {"CLEARED", "RANDOM", "SHIFTED LEFT", "SHIFTED RIGHT", "COPIED", "PASTED",
+                                        "DOUBLED", "MUTATED", "SCATTERED", "UNGLITCHED"};
     seq_pat_t *P = &seq[sel].pat[clamp(seq[sel].cur, 0, SEQ_NPAT - 1)];
     int32_t n = seq_steps(&seq[sel]), i, j, m;
     uint32_t c = base + 7u;                     /* (the keys' octave: its C) */
@@ -2324,6 +2340,13 @@ static void seq_tool(uint32_t w, uint32_t base)
     case 6:                                     /* DOUBLE */
         for (i = n; i < 2 * n && i < (int32_t)SEQ_N; i++) step_cp(&P->st[i], &P->st[i - n]);
         seq[sel].steps = 2 * n < (int32_t)SEQ_N ? 2 * n : (int32_t)SEQ_N;
+        break;
+    case 8:                                     /* (GL!TCH) SCATTER: 3 .. 5 of the steps a glitch, its chance 25 .. 100 % */
+        for (m = 3 + (int32_t)tl_rnd(3), j = 0; j < m; j++)
+            P->st[tl_rnd((uint32_t)n)].gl = (uint8_t)((1u + tl_rnd(NGL - 1u)) | (3u + tl_rnd(13u)) << 4);
+        break;
+    case 9:                                     /* (GL!TCH) UNGLITCH: the pattern's glitches gone */
+        for (i = 0; i < (int32_t)SEQ_N; i++) P->st[i].gl = 0;
         break;
     default:                                    /* MUTATE */
         for (m = 2 + (int32_t)tl_rnd(2), j = 0; j < m; j++) {
@@ -2673,8 +2696,8 @@ static void app_main(void)
                 uint32_t w;
                 for (w = 0; w < 8u && WK[w] != k; w++)
                     ;
-                if (w < 8u) {
-                    seq_tool(w, base);
+                if (w < 8u || k == 14u || k == 16u) {   /* (GL!TCH: G4 SCATTER, A4 UNGLITCH) */
+                    seq_tool(w < 8u ? w : k == 14u ? 8u : 9u, base);
                     b_used |= 1u << BTN_SEQ;
                     continue;
                 }
@@ -2853,8 +2876,8 @@ static void app_main(void)
                 else lit |= 1u << id;
             } else if (o >= base && o < base + 27u) lit |= 1u << (o - base);
         }
-        if (b_down >> BTN_SEQ & 1u)             /* (SEQ held: the tools' eight keys lit) */
-            for (k = 0; k < 8u; k++) lit |= 1u << WK[k];
+        if (b_down >> BTN_SEQ & 1u)             /* (SEQ held: the tools' eight keys lit; GL!TCH: G4, A4 too) */
+            for (lit |= 1u << 14 | 1u << 16, k = 0; k < 8u; k++) lit |= 1u << WK[k];
         if (b_down >> BTN_SEQ & 1u)             /* (V3.0: F#3 lit while CLICK is on) */
             lit |= (cl_on & 1u) << BK[0];
         if (glo_held)                           /* (GLO held: keys 1..4 lit for the tracks muted, 5..8 soloed) */

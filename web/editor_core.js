@@ -10,7 +10,7 @@ export const HEAD = [0x7d, 0x47, 0x52];
 export const CMD = { SMP_BEGIN: 11, SMP_WRITE: 12, SMP_END: 13, SMP_ERASE: 14, SMP_INFO: 15, SMP_FACTORY: 16, INFO: 20, GET: 21, PUT: 22,
                      TRACK: 23, FX: 25 };
 export const PROTOS = [1, 2];                              // the editor protocols this page knows (2: TRACK)
-export const OBJ = { SET: 0, SLOT: 1, SMP: 5, WORK: 9, SONG: 11, SND: 16, FACT: 80 };   // (SMP: GR!MM V2, the sample slots 5..8, GET only; SONG: GR!MM 3.0)
+export const OBJ = { SET: 0, SLOT: 1, SMP: 5, WORK: 9, SONG: 11, SLGL: 12, SND: 16, FACT: 80 };   // (SMP: GR!MM V2, the sample slots 5..8, GET only; SONG: GR!MM 3.0; SLGL: GL!TCH 3.0, slots A..D's glitches 12..15)
 const BEGIN = 0, DATA = 1, COMMIT = 2, ABORT = 3;
 export const RC = {
   1: "the FM-1 did not accept the request (arguments)",
@@ -434,12 +434,18 @@ export function backupObjects(info) {
 }
 export const b64 = (b) => { let s = ""; b.forEach((x) => { s += String.fromCharCode(x); }); return btoa(s); };
 export const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-export async function makeBackup(client, info, progress) {   // (GR!MM V2: the sample slots too, "samples"; a GR!MM
+const glObjects = () => [0, 1, 2, 3].map((k) => [OBJ.SLGL + k, 256, `slot ${"ABCD"[k]} glitches`]);   // (GL!TCH 3.0: after the
+export async function makeBackup(client, info, progress) {   // sounds; a firmware without them: none) (GR!MM V2: the sample slots too, "samples"; a GR!MM
   const list = backupObjects(info), objects = [], smp = [], n = list.length + info.sampleSlots;   // before: none)
   for (let i = 0; i < list.length; i++) {
     const [id, size, what] = list[i], d = await client.get(id, size);
     objects.push({ id, len: size, crc: crc32(d), data: b64(d) });
     if (progress) progress(i + 1, n, what);
+  }
+  for (const [id, size] of glObjects()) {
+    let d;
+    try { d = await client.get(id, size); } catch (e) { if (e.rc === undefined) throw e; break; }
+    objects.push({ id, len: size, crc: crc32(d), data: b64(d) });
   }
   for (let k = 0; k < info.sampleSlots; k++) {
     smp.push(await client.smpRead(k));
@@ -489,7 +495,7 @@ export function sameSettings(written, back) {                // read back as wri
 export function checkBackup(b, info) {                       // -> [{id, data, what}] or throws (nothing written)
   if (!b || b.format !== "grimm-backup" || b.version !== 1) throw new EditorError("not a GR!MM backup file", 90);
   if (b.fmt !== info.fmt) throw new EditorError(`the backup's format is ${b.fmt}, the FM-1's is ${info.fmt}`, 90);
-  const sizes = new Map(backupObjects(info).map(([id, size, what]) => [id, [size, what]]));
+  const sizes = new Map([...backupObjects(info), ...glObjects()].map(([id, size, what]) => [id, [size, what]]));
   return b.objects.map((o) => {
     const d = unb64(o.data), s = sizes.get(o.id);
     const oldset = o.id === OBJ.SET && (d.length === SET_V1 || d.length === SET_V2) && s && s[0] > d.length;   // (an
@@ -500,7 +506,9 @@ export function checkBackup(b, info) {                       // -> [{id, data, w
 }
 export async function restoreBackup(client, objs, info, progress) {
   for (let i = 0; i < objs.length; i++) {
-    await client.put(objs[i].id, objs[i].data, info.fmt);
+    try { await client.put(objs[i].id, objs[i].data, info.fmt); } catch (e) {   // (a slot's glitches onto a firmware without
+      if (!(objs[i].id >= OBJ.SLGL && objs[i].id < OBJ.SND && e.rc === 1)) throw e;   // them: left out)
+    }
     if (progress) progress(i + 1, objs.length, objs[i].what);
   }
 }
@@ -714,11 +722,23 @@ export function makeSlot(buf, name, root, norm = true) {      // -> {hdr (480 B)
 // "A sequence"; GR!MM 2.0, no firmware change): a slot holds the four tracks' sounds and mix (bytes 4-211), their sequences
 // (212-1251: 4 x 260), their step locks (1252-2403: 4 x 288) and their FM patches (2404-2531); the working project
 // (object 9, read only) holds the same sequences and locks at 228 and 1268. Only the sequences and locks are ever changed.
-export const SEQ = { N: 64, LEN: 260, LOCK: 288, SLOT_LEN: 2532, WORK_LEN: 2832, WORK_GL: 2576, SLOT_SEQ: 212, SLOT_LOCK: 1252, SLOT_END: 2404,
+export const SEQ = { N: 64, LEN: 260, LOCK: 288, SLOT_LEN: 2532, WORK_LEN: 2832, WORK_GL: 2576, GL_LEN: 256, SLOT_SEQ: 212, SLOT_LOCK: 1252, SLOT_END: 2404,
                      WORK_SEQ: 228, WORK_LOCK: 1268, WORK_TRACKS: 208, WORK_FM: 2440, SLOT_FM: 2404, FM_LEN: 128 };
 export const DIV_NAMES = ["1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T"];
 export const MODE_NAMES = ["FORWARD", "BACKWARD", "PINGPONG", "RANDOM"];
-export const emptyStep = () => ({ note: 0, chance: 100, ratchet: 1, len: 1, chord: 0, lmask: 0, lv: [0, 0, 0, 0] });
+export const emptyStep = () => ({ note: 0, chance: 100, ratchet: 1, len: 1, chord: 0, lmask: 0, lv: [0, 0, 0, 0], gl: 0 });
+// GL!TCH 3.0's glitch lane: a step's byte, bits 0-3 the glitch (GLITCHES' index; 0 none), bits 4-7 its chance ((n + 1) / 16)
+export const GLITCHES = ["NONE", "STUT 16", "STUT 32", "REVERSE", "TAPE STOP", "CRUSH", "CHOP", "THROW", "DROP"];
+const glByte = (v) => { const g = clampi(v, 0, 255); return (g & 15) < GLITCHES.length ? g : 0; };
+export function withGlitches(pats, b) {                      // the four lanes (256 B: 64 a track, T1 first) into the patterns
+  pats.forEach((p, t) => p.st.forEach((s, k) => { s.gl = b ? glByte(b[t * SEQ.N + k]) : 0; }));
+  return pats;
+}
+export function packGlitches(pats) {                         // the patterns' four lanes -> 256 B (object 12 + slot)
+  const b = new Uint8Array(SEQ.GL_LEN);
+  pats.forEach((p, t) => p.st.forEach((s, k) => { b[t * SEQ.N + k] = glByte(s.gl); }));
+  return b;
+}
 export const emptyPattern = (steps = 16) => ({ steps, div: 4, swing: 0, mode: 0, st: Array.from({ length: SEQ.N }, emptyStep) });
 const clampi = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.trunc(Number.isFinite(+v) ? +v : lo)));
 export function parsePattern(seq, lock) {                    // a sequence (260 B) and its locks (288 B) -> a pattern (as store.c uk_seq, uk_lock)
@@ -727,7 +747,7 @@ export function parsePattern(seq, lock) {                    // a sequence (260 
     const b = 4 + k * 4, v = seq[b] | seq[b + 1] << 8 | seq[b + 2] << 16;
     p.st.push({ note: v & 127, chance: Math.min(100, v >> 7 & 127), ratchet: (v >> 14 & 3) + 1, len: (v >> 16 & 63) + 1,
                 chord: seq[b + 3] & 0x80 ? seq[b + 3] : 0, lmask: lock[SEQ.N * 4 + (k >> 1)] >> (k & 1 ? 4 : 0) & 15,
-                lv: [0, 1, 2, 3].map((j) => lock[k * 4 + j]) });
+                lv: [0, 1, 2, 3].map((j) => lock[k * 4 + j]), gl: 0 });
   }
   return p;
 }
@@ -748,8 +768,9 @@ export function patternsFromSlot(b) {                        // a slot (2532 B) 
                                               b.subarray(SEQ.SLOT_LOCK + t * SEQ.LOCK, SEQ.SLOT_LOCK + (t + 1) * SEQ.LOCK)));
 }
 export function patternsFromWork(b) {                        // the working project (object 9, 2832 B; GL!TCH 3.0: the glitches from WORK_GL) -> four patterns
-  return [0, 1, 2, 3].map((t) => parsePattern(b.subarray(SEQ.WORK_SEQ + t * SEQ.LEN, SEQ.WORK_SEQ + (t + 1) * SEQ.LEN),
-                                              b.subarray(SEQ.WORK_LOCK + t * SEQ.LOCK, SEQ.WORK_LOCK + (t + 1) * SEQ.LOCK)));
+  return withGlitches([0, 1, 2, 3].map((t) => parsePattern(b.subarray(SEQ.WORK_SEQ + t * SEQ.LEN, SEQ.WORK_SEQ + (t + 1) * SEQ.LEN),
+                                              b.subarray(SEQ.WORK_LOCK + t * SEQ.LOCK, SEQ.WORK_LOCK + (t + 1) * SEQ.LOCK))),
+                      b.length >= SEQ.WORK_GL + SEQ.GL_LEN ? b.subarray(SEQ.WORK_GL, SEQ.WORK_GL + SEQ.GL_LEN) : null);
 }
 export function slotWithPatterns(slot, pats) {               // a copy of a slot with the four patterns: ONLY bytes 212-2403 differ
   const o = Uint8Array.from(slot);
@@ -771,18 +792,20 @@ export function slotTrack(slot, t, off = 4) {                // a slot's (off 4)
   return { eng, k: [0, 1, 2, 3].map((j) => slot[b + 1 + eng * 4 + j]) };
 }
 export function patternFile(pats, extra = {}) {              // the file: a step is [note, chance, ratchet, length, chord byte, lock mask, 4 lock values]
-  return { format: "grimm-pattern", version: 1, date: new Date().toISOString().replace("T", " ").slice(0, 19), ...extra,
-           tracks: pats.map((p) => ({ steps: p.steps, division: p.div, swing: p.swing, mode: p.mode,
-                                      st: p.st.map((s) => [s.note, s.chance, s.ratchet, s.len, s.chord, s.lmask, ...s.lv]) })) };
+  return { format: "grimm-pattern", version: 1, date: new Date().toISOString().replace("T", " ").slice(0, 19), ...extra,   // (GL!TCH 3.0: a track's
+           tracks: pats.map((p) => ({ steps: p.steps, division: p.div, swing: p.swing, mode: p.mode,                     // glitches in "gl", a byte a step:
+                                      st: p.st.map((s) => [s.note, s.chance, s.ratchet, s.len, s.chord, s.lmask, ...s.lv]),
+                                      gl: p.st.map((s) => glByte(s.gl)) })) };                                            // a GR!MM editor skips it)
 }
 export function parsePatternFile(j) {                        // a file -> four patterns, or throws (nothing taken)
   if (!j || j.format !== "grimm-pattern" || j.version !== 1 || !Array.isArray(j.tracks) || j.tracks.length !== 4) throw new Error("not a GR!MM pattern file");
   return j.tracks.map((t, n) => {
     if (!Array.isArray(t.st) || t.st.length !== SEQ.N || t.st.some((s) => !Array.isArray(s) || s.length !== 10)) throw new Error(`track ${n + 1} in the file is damaged`);
     return { steps: clampi(t.steps, 1, SEQ.N), div: clampi(t.division, 0, 7), swing: clampi(t.swing, 0, 127), mode: clampi(t.mode, 0, 3),
-             st: t.st.map((s) => ({ note: clampi(s[0], 0, 127), chance: clampi(s[1], 0, 100), ratchet: clampi(s[2], 1, 4), len: clampi(s[3], 1, SEQ.N),
+             st: t.st.map((s, k) => ({ note: clampi(s[0], 0, 127), chance: clampi(s[1], 0, 100), ratchet: clampi(s[2], 1, 4), len: clampi(s[3], 1, SEQ.N),
                                     chord: clampi(s[4], 0, 255) & 0x80 ? clampi(s[4], 0, 255) : 0, lmask: clampi(s[5], 0, 15),
-                                    lv: [s[6], s[7], s[8], s[9]].map((x) => clampi(x, 0, 127)) })) };
+                                    lv: [s[6], s[7], s[8], s[9]].map((x) => clampi(x, 0, 127)),
+                                    gl: Array.isArray(t.gl) && t.gl.length === SEQ.N ? glByte(t.gl[k]) : 0 })) };
   });
 }
 

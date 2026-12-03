@@ -39,6 +39,10 @@ static const ui_pal_t UI_PAL_GLITCH = {RGB(0x08, 0x12, 0x26), RGB(0x1a, 0x33, 0x
 #define GL_NAVY RGB(0x25, 0x49, 0x7a)           /* the hills and the plain, */
 #define GL_DEEP RGB(0x12, 0x24, 0x4a)
 #define GL_BRICK RGB(0xa8, 0x48, 0x5a)          /* and their grain */
+static const char *const GL_SHORT[NGL] = {"-", "ST16", "ST32", "REV", "TAPE", "CRUSH", "CHOP", "THROW", "DROP"};   /* (GL!TCH) the
+                                                 * lane's glitches: a slab's, */
+static const char *const GL_LONG[NGL] = {"NONE", "STUT 16", "STUT 32", "REVERSE", "TAPE STOP", "CRUSH", "CHOP", "THROW",
+                                         "DROP"};   /* GLITCH's panel */
 static const ui_pal_t *ui_pal = &UI_PAL_EYE;    /* the theme's now */
 #define UI_K (ui_pal->k)                        /* black (the background), */
 #define UI_D (ui_pal->d)                        /* dark */
@@ -208,7 +212,7 @@ static void ui_head_text(void)
     if (page == PG_SOUNDS) put_u(put_s(ui_hr, "T"), sel + 1u);   /* (Save: the track) */
     else if (page == PG_PROJECTS) ui_hr[0] = (char)('A' + (slot_cur & 3)), ui_hr[1] = 0;   /* (the slot in use) */
     else if (ge_freeze && P->btn == BTN_FX) put_s(ui_hr, "FREEZE");
-    else if (page == PG_GRID) put_s(put_u(ui_hr, (uint32_t)seq_steps(&seq[sel])), " ST");   /* (Seq: the steps) */
+    else if (page == PG_GRID || page == PG_GLITCH) put_s(put_u(ui_hr, (uint32_t)seq_steps(&seq[sel])), " ST");   /* (Seq: the steps) */
     else if (page == PG_HOME) tempo_text(ui_hr, "> ");   /* (Main: the tempo; a MIDI clock's: "EXT 120.4") */
     else if (P->btn == BTN_SEL) put_u(put_s(ui_hr, "T"), sel + 1u);
     else if (page == PG_ARP) put_s(ui_hr, trk[sel].latch ? "LATCH" : "");   /* (Arp: LATCH, if on) */
@@ -481,6 +485,10 @@ static void ui_slab_make(uint32_t k, slab_t *S)
     case PG_PROJECTS: case PG_GENSAVE:
         if (k == 0u) { S->val[0] = (char)('A' + (v & 3)), S->val[1] = 0; return; }
         put_s(S->val, PJ_ACT[clamp(v, 0, 3)]);
+        return;
+    case PG_GLITCH:                             /* (GL!TCH) the glitch's name; its chance in % */
+        if (k == 0u) { put_s(S->val, GL_SHORT[clamp(v, 0, NGL - 1)]); return; }
+        ui_3(S->val, (uint32_t)(clamp(v, 0, 15) + 1) * 100u / 16u);
         return;
     case PG_GRID:
         if (k == 0u) { if (v) ui_note(S->val, (uint32_t)v); else put_s(S->val, "OFF"); return; }
@@ -799,7 +807,8 @@ static void gl_scene(int32_t x0, int32_t y0, int32_t cell, int32_t cols, int32_t
     int32_t x, y, xs;
     for (y = 0; y < rows; y++) {
         uint32_t r = gl_h((uint32_t)y, t / 3u + 7u);
-        int32_t sh = g && (r & 15u) < g ? (int32_t)(r >> 8 & 7u) - 3 : 0;   /* (a torn row: up to 3 cells aside) */
+        int32_t sh = g && (r & 15u) < g ? g > 8u ? (int32_t)(r >> 8 & 15u) - 7 : (int32_t)(r >> 8 & 7u) - 3 : 0;   /* (a torn
+                                                 * row: up to 3 cells aside; a glitch firing, g over 8: 7) */
         uint16_t c, n;
         if (!ui_in(x0, y0 + y * cell, cols * cell, cell)) continue;
         for (x = 0; x < cols; x = xs) {
@@ -813,7 +822,8 @@ static void gl_scene(int32_t x0, int32_t y0, int32_t cell, int32_t cols, int32_t
 
 #define GL_BAR_Y 132                            /* HOME's four levels, standing on the plain */
 #define GL_BAR_H 28
-static uint32_t gl_t, gl_g, gl_avg;             /* (GL!TCH) HOME's landscape: its bands' time, its tear (0 .. 8), the output's level */
+static uint32_t gl_t, gl_g, gl_avg, gl_was;     /* (GL!TCH) HOME's landscape: its bands' time, its tear (0 .. 8 by how loud;
+                                                 * 13 while a lane's glitch fires), the output's level, a glitch drawn */
 static void gl_home(void)                       /* (GL!TCH) HOME: the landscape, the four tracks' levels on its plain */
 {
     int32_t t;
@@ -851,9 +861,11 @@ static void gl_home_frame(int draw, const uint32_t *pk, uint32_t loud)   /* (GL!
         }
     }
     gl_avg = (gl_avg * 7u + loud) / 8u;
-    if ((an_n & 3u) == 0u) {                    /* the whole picture every fourth frame (~4.5 a second): the bands a step on, the rows torn by how loud */
-        gl_t = an_n / 4u;
-        gl_g = gl_avg / 20u > 8u ? 8u : gl_avg / 20u;
+    if ((an_n & 3u) == 0u || (gl_type != 0u) != gl_was) {   /* the whole picture every fourth frame (~4.5 a second): the bands a step on, the rows torn by how
+                                                 * loud; a glitch of the lane firing, at once: torn hard, till it ends */
+        gl_was = gl_type != 0u;
+        gl_t = an_n / 4u + gl_was * 5u;
+        gl_g = gl_was ? 13u : gl_avg / 20u > 8u ? 8u : gl_avg / 20u;
         if (draw) ui_regionp(PX0, PY0, 216, 120, UI_K, ui_th->pic);
     }
 }
@@ -1679,7 +1691,9 @@ static void pic_drive(void)                     /* (V2) Drive: a sine through it
     }
 }
 
-static void pic_grid(void)                      /* Seq: the 64 steps of the track's pattern, 8 rows of 8 */
+#define GL_MARK (UI_GLITCH ? GL_PINK : ui_acc)  /* (GL!TCH) a step's glitch: pink in GLITCH, the theme's accent in the others */
+static void pic_grid(void)                      /* Seq: the 64 steps of the track's pattern, 8 rows of 8 (GL!TCH: a step
+                                                 * with a glitch, a pink corner; on GLITCH the panel its glitch's) */
 {
     static const char DOT[5][6] = {".XXX.", "XXXXX", "XXXXX", "XXXXX", ".XXX."}, BAR[5][6] = {".....", "XXXXX", "XXXXX",
                                                                                               "XXXXX", "....."};
@@ -1709,6 +1723,7 @@ static void pic_grid(void)                      /* Seq: the 64 steps of the trac
                 ui_rect(dx + x * 2, dy + y * 2, 2, 2, c);
             }
         if (s->lmask && s->note && i < n) ui_rect(dx + 11, dy + 4, 2, 2, UI_W);   /* (a step with locks: a mark) */
+        if (s->gl & 15u) ui_rect(dx + 7, dy - 1, 4, 2, i < n ? GL_MARK : UI_D), ui_rect(dx + 9, dy + 1, 2, 2, i < n ? GL_MARK : UI_D);   /* (GL!TCH: a glitch: its corner) */
         if (i == cur) {                         /* the cursor: a ring */
             ui_rect(dx - 2, dy - 2, 14, 1, UI_W), ui_rect(dx - 2, dy + 11, 14, 1, UI_W);
             ui_rect(dx - 2, dy - 2, 1, 14, UI_W), ui_rect(dx + 11, dy - 2, 1, 14, UI_W);
@@ -1717,6 +1732,23 @@ static void pic_grid(void)                      /* Seq: the 64 steps of the trac
     ui_text(148, 32, "STEP", 1, UI_M);          /* the right panel: STEP, PLAYING, BPM, STEPS, CHORD (later), the legend */
     st[0] = (char)('0' + (cur + 1) / 10), st[1] = (char)('0' + (cur + 1) % 10), st[2] = 0;
     ui_text(148, 41, st, 2, UI_L);
+    if (page == PG_GLITCH) {                    /* (GL!TCH) GLITCH: the step's glitch, its chance, what fires now */
+        uint32_t g = P->st[cur].gl;
+        ui_text(148, 61, "GLITCH", 1, UI_M);
+        ui_text(148, 71, GL_LONG[(g & 15u) < NGL ? g & 15u : 0u], 1, g & 15u ? GL_MARK : UI_L);
+        ui_text(148, 83, "CHANCE", 1, UI_M);
+        if (g & 15u) put_s(put_u(st, ((g >> 4) + 1u) * 100u / 16u), " %");
+        else put_s(st, "-");
+        ui_text(148, 93, st, 1, UI_L);
+        ui_text(148, 108, "NOW", 1, UI_M);
+        ui_text(148, 118, gl_type && gl_type < NGL ? GL_LONG[gl_type] : "-", 1, gl_type ? UI_W : UI_M);
+        for (i = 0, j = 0; i < n; i++) j += (P->st[i].gl & 15u) != 0u;
+        put_u(put_s(st, "GLITCHES "), (uint32_t)j);
+        ui_text(148, 136, st, 1, UI_L);
+        ui_rect(148, 146, 4, 2, GL_MARK), ui_rect(150, 148, 2, 2, GL_MARK);
+        ui_text(157, 145, "A GLITCH", 1, UI_M);
+        return;
+    }
     ui_text(148, 61, "PLAYING", 1, UI_M);
     if (pos >= 0 && seq_on) put_u(put_s(put_u(st, (uint32_t)pos + 1u), "/"), (uint32_t)n);
     else put_u(put_s(st, "-/"), (uint32_t)n);
@@ -2189,7 +2221,7 @@ static void ui_pic_draw(void)
     case PG_SPACE: pic_space(); return;
     case PG_MASTER: pic_master(); return;
     case PG_DRIVE: pic_drive(); return;
-    case PG_GRID: pic_grid(); return;
+    case PG_GRID: case PG_GLITCH: pic_grid(); return;
     case PG_PATTERN: pic_pattern(); return;
     case PG_SCALE: case PG_CHORD: pic_sel(); return;
     case PG_ARP: pic_arp(); return;
@@ -2267,10 +2299,10 @@ static uint32_t ui_pic_key(void)
         const seq_trk_t *S = &seq[sel];
         const seq_pat_t *P = &S->pat[clamp(S->cur, 0, SEQ_NPAT - 1)];
         UI_H(S->steps), UI_H(S->div), UI_H(S->swing), UI_H(S->mode), UI_H(S->cursor), UI_H(seq_on), UI_H(S->pos);
-        UI_H(seq_bpm);
+        UI_H(seq_bpm), UI_H(gl_type);           /* (GL!TCH: GLITCH's NOW) */
         for (k = 0; k < SEQ_N; k++)
             UI_H(P->st[k].note), UI_H(P->st[k].chance), UI_H(P->st[k].ratchet), UI_H(P->st[k].len),
-                UI_H(P->st[k].chord), UI_H(P->st[k].lmask);
+                UI_H(P->st[k].chord), UI_H(P->st[k].lmask), UI_H(P->st[k].gl);
     }
 #undef UI_H
     return h;
