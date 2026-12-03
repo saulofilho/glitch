@@ -47,7 +47,7 @@ GL!TCH changes a small part of GR!MM, and says so. Everything not in the right c
 | :--- | :--- | :--- |
 | **Sequencer** | 4 tracks × 64 steps: NOTE, CHANCE, RATCHET, LENGTH, chords, step locks, swing, play modes, song mode, the tools (CLEAR … MUTATE), CLICK | **The glitch lane:** a glitch and its chance on any step (8 glitches, on the whole output for the step's length); the GLITCH page; SCATTER and UNGLITCH; saved with projects and slots, carried by COPY / PASTE |
 | **Sound** | 7 sources (VA, FM, SAMPLE, VOICE, WHEEL, PHYS, PHASE), the effects (TAPE, GRAIN, DELAY, SPACE, MASTER, DRIVE), PERFORM's tricks, GENERATE | CRUSH and CHOP (new, for the lane); the others reuse PERFORM's tricks |
-| **Screens** | Themes EYE, BRUTAL, MINIMAL | Theme **GLITCH** (the default): the landscape on HOME and at start-up, torn by the sound and by the lane |
+| **Screens** | Themes EYE, BRUTAL, MINIMAL | Theme **GLITCH** (the default): the landscape on HOME and at start-up, torn by the sound and by the lane; on HOME, CUTOFF darkens it, RES tears it, FX sets its sky's speed |
 | **Factory bank** | 44 dark-ambient sounds | 44 new sounds, new settings and names, made for the lane: basses, plucks and hits that cut cleanly, pads, drones, digital textures (SUB PULSE, BYTE PLUCK, DATA FOG, MODEM TALK …); the choir TYPEs renamed ANDROID, GHOST, MEGACITY |
 | **Scales** | 16 | IWATO, WHOLE TONE, INSEN, HIRAJOSHI in place of HUNGARIAN MINOR and DOUBLE HARMONIC |
 | **Editor** | Sounds, samples, patterns, song, backup | Each step's glitch; slots' glitches (protocol objects 12–15) in IMPORT, SEND, PREVIEW and BACKUP |

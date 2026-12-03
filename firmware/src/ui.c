@@ -802,6 +802,12 @@ static uint16_t gl_cell(int32_t x, int32_t y, int32_t cols, int32_t rows, uint32
     if (gl_tri(x + 2 * gl_tri(y, 14), 46) + gl_tri(y * 3 + x / 4, 30) / 2 < 9 && y > rows / 8) return GL_MINT;   /* (a cloud) */
     return COOL[band];
 }
+static uint32_t gl_lit = 256u;                  /* (GL!TCH) the landscape's light, 256 full (HOME: the selected track's CUTOFF) */
+static uint16_t gl_dim(uint16_t c)              /* a colour at gl_lit (RGB565) */
+{
+    if (gl_lit >= 256u) return c;
+    return (uint16_t)(((c >> 11) * gl_lit >> 8) << 11 | ((c >> 5 & 63u) * gl_lit >> 8) << 5 | (c & 31u) * gl_lit >> 8);
+}
 static void gl_scene(int32_t x0, int32_t y0, int32_t cell, int32_t cols, int32_t rows, uint32_t t, uint32_t g)
 {
     int32_t x, y, xs;
@@ -815,7 +821,7 @@ static void gl_scene(int32_t x0, int32_t y0, int32_t cell, int32_t cols, int32_t
             c = gl_cell(x + sh, y, cols, rows, t);
             for (xs = x + 1; xs < cols && (n = gl_cell(xs + sh, y, cols, rows, t)) == c; xs++)
                 ;
-            ui_rect(x0 + x * cell, y0 + y * cell, (xs - x) * cell, cell, c);
+            ui_rect(x0 + x * cell, y0 + y * cell, (xs - x) * cell, cell, gl_dim(c));
         }
     }
 }
@@ -824,10 +830,17 @@ static void gl_scene(int32_t x0, int32_t y0, int32_t cell, int32_t cols, int32_t
 #define GL_BAR_H 28
 static uint32_t gl_t, gl_g, gl_avg, gl_was;     /* (GL!TCH) HOME's landscape: its bands' time, its tear (0 .. 8 by how loud;
                                                  * 13 while a lane's glitch fires), the output's level, a glitch drawn */
+static uint32_t gl_sky, gl_skq;                 /* the sky's place (1/100 of a step), the frame quarter it was moved at */
+static uint32_t gl_lit_of(void)                 /* HOME's light: the selected track's CUTOFF, closed ~30 %, open full */
+{
+    return 77u + (uint32_t)clamp(trk[sel].cut, 0, 127) * 179u / 127u;
+}
 static void gl_home(void)                       /* (GL!TCH) HOME: the landscape, the four tracks' levels on its plain */
 {
     int32_t t;
+    gl_lit = gl_lit_of();
     gl_scene(PX0, PY0, 4, 54, 30, gl_t, gl_g);
+    gl_lit = 256u;
     ui_text(PX0, 31, "> " APP_NAME, 1, UI_L);
     for (t = 0; t < (int32_t)NT; t++) {
         int32_t x = 43 + t * 45, bh = cn_h[t] * 3;
@@ -861,11 +874,19 @@ static void gl_home_frame(int draw, const uint32_t *pk, uint32_t loud)   /* (GL!
         }
     }
     gl_avg = (gl_avg * 7u + loud) / 8u;
-    if ((an_n & 3u) == 0u || (gl_type != 0u) != gl_was) {   /* the whole picture every fourth frame (~4.5 a second): the bands a step on, the rows torn by how
-                                                 * loud; a glitch of the lane firing, at once: torn hard, till it ends */
+    {                                           /* the sky moves at the selected track's FX: 100 % as it always did, 0 still,
+                                                 * 200 % twice as fast */
+        uint32_t q = an_n / 4u;
+        gl_sky += (q - gl_skq) * (uint32_t)clamp(trk[sel].fx, 0, 200), gl_skq = q;
+    }
+    if ((an_n & 3u) == 0u || (gl_type != 0u) != gl_was) {   /* the whole picture every fourth frame (~4.5 a second): the
+                                                 * bands a step on, the rows torn by how loud or by RES (above 16: up to 7); a
+                                                 * glitch of the lane firing, at once: torn hard, till it ends (a HOME knob
+                                                 * turned redraws the screen at once anyway: CUTOFF's light shows then) */
+        uint32_t lg = gl_avg / 20u > 8u ? 8u : gl_avg / 20u, rg = (uint32_t)(clamp(trk[sel].res, 16, 127) - 16) / 16u;
         gl_was = gl_type != 0u;
-        gl_t = an_n / 4u + gl_was * 5u;
-        gl_g = gl_was ? 13u : gl_avg / 20u > 8u ? 8u : gl_avg / 20u;
+        gl_t = gl_sky / 100u + gl_was * 5u;
+        gl_g = gl_was ? 13u : lg > rg ? lg : rg;
         if (draw) ui_regionp(PX0, PY0, 216, 120, UI_K, ui_th->pic);
     }
 }

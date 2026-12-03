@@ -3,6 +3,12 @@
 All notable changes to GL!TCH are noted here. The firmware engine follows GR!MM; this file tracks GL!TCH's own
 identity (sounds, scales, hub) and releases.
 
+## Unreleased
+
+- **HOME's landscape follows the knobs** (THEME GLITCH), by the selected track: CUTOFF its light (closed: dark), RES
+  tears its rows even in silence, FX the sky's speed (0 still, 200 % twice as fast). Left at their defaults, the
+  landscape is as before. `tests/glitch_page_test.py` checks each by frames.
+
 ## [3.1] — 2026-12-03
 
 Tested on a real FM-1 ([docs/TEST-RESULTS-3.1.md](docs/TEST-RESULTS-3.1.md): installed over 3.0, every factory sound

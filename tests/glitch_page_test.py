@@ -9,6 +9,8 @@ landscape's tear.
     brings them back
   - HOME (THEME GLITCH), a silent pattern: the landscape the same frame for frame with no glitch; torn while one fires,
     whole again after STOP
+  - HOME's knobs move the landscape (the selected track's): CUTOFF its light (closed: darker), RES its tear (rows aside
+    while silent), FX its sky's speed (0: still, 200 %: another sky); turned back, the frames as before
   python3 tests/glitch_page_test.py [build/host/grimm]"""
 import os
 import subprocess
@@ -83,12 +85,13 @@ check("UNGLITCH clears a pattern full of glitches", fires(pr) == [0], fires(pr))
 
 
 # ---- the landscape torn while a glitch fires (THEME GLITCH, HOME; a silent pattern: no tear by loudness)
-def frames(name, env, stop):
+def frames(name, env, stop, extra=(), play=True, fps=4):
     ev = [(6000, "btn 8"), (6100, "btn 8"), (6200, "btn 8"), (6300, "btn 8")]   # (HOME's round back to HOME: its frame drawn)
-    run(name, ev + [(PLAY, "btn 12"), (stop, "btn 12")], stop + 1500, dict({"GRIMM_THEME": "3"}, **env), fps=4)
+    ev += [(PLAY, "btn 12"), (stop, "btn 12")] if play else []
+    run(name, ev + list(extra), stop + 1500, dict({"GRIMM_THEME": "3"}, **env), fps=fps)
     fr = {}
     for p in sorted(OUT.glob(f"{name}-*.ppm")):
-        fr[int(p.stem.split("-")[-1]) * 250] = p.read_bytes()
+        fr[int(p.stem.split("-")[-1]) * 1000 // fps] = p.read_bytes()
         p.unlink()
     return fr
 
@@ -110,6 +113,47 @@ check(f"HOME's landscape torn while the lane's glitches fire ({torn} of {len(dur
       during and torn >= len(during) * 3 // 4, torn)
 check("whole again after STOP (the frames as with no glitch)", after and all(land(gl[t]) == land(ref[t]) for t in after),
       [t for t in after if land(gl[t]) != land(ref[t])])
+
+# ---- HOME's knobs move the landscape (no pattern playing; KNOB 2 CUTOFF = enc 3, KNOB 3 RES = enc 4, KNOB 4 FX = enc 5)
+QUIET = {"GRIMM_MASTER": "0"}
+KT = 8000                                       # (the knob turned here; the frames from KT + 500 on)
+base = frames("kref", QUIET, 11000, play=False)
+
+
+def after(fr, a=KT + 500, b=11000):
+    return [t for t in sorted(fr) if a <= t < b and t in base]
+
+
+def light(ppm):                                 # the landscape's mean brightness
+    px = land(ppm)
+    return sum(px) / len(px)
+
+
+dark = frames("kcut", QUIET, 11000, [(KT, "enc 3 -127")], play=False)
+ts = after(dark)
+check("CUTOFF closed: the landscape darker (each frame under 60 % of the open one's light)",
+      ts and all(light(dark[t]) < 0.6 * light(base[t]) for t in ts), [round(light(dark[t]) / light(base[t]), 2) for t in ts][:4])
+back = frames("kcutback", QUIET, 11000, [(KT, "enc 3 -127"), (KT + 200, "enc 3 127")], play=False)
+check("CUTOFF opened again: the frames as before", all(land(back[t]) == land(base[t]) for t in after(back)))
+tear = frames("kres", QUIET, 11000, [(KT, "enc 4 127")], play=False)
+ts = after(tear)
+check("RES up, silent: the landscape torn (rows aside, its light about the same)",
+      ts and all(land(tear[t]) != land(base[t]) and abs(light(tear[t]) / light(base[t]) - 1) < 0.1 for t in ts))
+still = frames("kfx0", QUIET, 11000, [(KT, "enc 5 -127")], play=False)
+ts = after(still)
+check("FX at 0: the sky still (every frame the same); with FX at 100 % it moves",
+      len(ts) > 4 and all(land(still[t]) == land(still[ts[0]]) for t in ts) and
+      len({land(base[t]) for t in ts}) > 2)
+fast = frames("kfx200", QUIET, 11000, [(KT, "enc 5 127")], play=False)
+ts = after(fast)
+check("FX at 200 %: another sky than at 100 % (it runs ahead)", ts and sum(land(fast[t]) != land(base[t]) for t in ts) >= len(ts) - 1)
+late = []
+for d in (0, 60, 120, 180):                     # (turns spread over the ~220 ms between two of the picture's redraws)
+    q = frames(f"kquick{d}", QUIET, KT + 1000, [(KT + d, "enc 3 -127")], play=False, fps=20)
+    first = min((t for t in sorted(q) if t > KT + d and light(q[t]) < 0.6 * light(q[KT - 100])), default=99999)
+    late.append(first - (KT + d))
+check("CUTOFF's light at once: dark within 60 ms of every turn (the picture's own redraw is ~220 ms apart)",
+      max(late) <= 60, late)
 
 print("glitch page test: " + ("passed" if not bad else "FAILED"))
 sys.exit(1 if bad else 0)
