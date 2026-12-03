@@ -8,7 +8,8 @@ can carry a glitch — STUT 16, STUT 32, REVERSE, TAPE STOP, CRUSH, CHOP, THROW,
 the step plays the whole output stutters, reverses, crushes or drops out for the step's length, differently every bar.
 Around it: a factory bank of its own (44 new sounds made for the lane), four scales of its own, and the GLITCH theme, a landscape that tears with the sound.
 
-> **Version 3.0** (the glitch lane; on GR!MM 3.0), tested on a real FM-1 ([3.0](docs/TEST-RESULTS-3.0.md),
+> **Version 3.1** (the glitch lane and a factory bank of its own; on GR!MM 3.0), tested on a real FM-1
+> ([3.1](docs/TEST-RESULTS-3.1.md), [3.0](docs/TEST-RESULTS-3.0.md),
 > [3.0-beta](docs/TEST-RESULTS-3.0-beta.md): installed, left, installed back). Its package is on the
 > [releases page](https://github.com/saulofilho/glitch/releases); the FM-1 Firmware Hub shows
 > [2.0.2](https://thefirmwarehub.com/firmware/glitch/) until its page is updated. Unofficial firmware, not made or
@@ -42,7 +43,7 @@ in) tears with the sound, and hard while a glitch sounds. Every screen below is 
 GL!TCH changes a small part of GR!MM, and says so. Everything not in the right column is GR!MM 3.0's, by GRiMMBIENT
 (and before it Dinghy, Felucca and SLOOP).
 
-| | GR!MM 3.0 | GL!TCH 3.0 adds or changes |
+| | GR!MM 3.0 | GL!TCH 3.1 adds or changes |
 | :--- | :--- | :--- |
 | **Sequencer** | 4 tracks × 64 steps: NOTE, CHANCE, RATCHET, LENGTH, chords, step locks, swing, play modes, song mode, the tools (CLEAR … MUTATE), CLICK | **The glitch lane:** a glitch and its chance on any step (8 glitches, on the whole output for the step's length); the GLITCH page; SCATTER and UNGLITCH; saved with projects and slots, carried by COPY / PASTE |
 | **Sound** | 7 sources (VA, FM, SAMPLE, VOICE, WHEEL, PHYS, PHASE), the effects (TAPE, GRAIN, DELAY, SPACE, MASTER, DRIVE), PERFORM's tricks, GENERATE | CRUSH and CHOP (new, for the lane); the others reuse PERFORM's tricks |
@@ -72,7 +73,7 @@ To rebuild everything that is made from the firmware (the WebAssembly, the host 
 computer with Docker:
 
 ```bash
-tools/docker_refresh.sh 3.0
+tools/docker_refresh.sh 3.1
 ```
 
 Or by hand, with Emscripten: `web/build_web.sh` (-> `web/dist/`), then `python3 tools/gen_hub.py`.
@@ -86,8 +87,8 @@ FM-1 over USB and install from the page. From the source:
 
 ```bash
 tools/get_toolchain.sh                             # the JieLi toolchain (once; the AC79 SDK too: docs/BUILDING.md)
-./build.sh --release 3.0                             # -> build/glitch-3.0.fwsc
-python3 tools/fm1_install.py build/glitch-3.0.fwsc   # flash a connected FM-1 over USB
+./build.sh --release 3.1                             # -> build/glitch-3.1.fwsc
+python3 tools/fm1_install.py build/glitch-3.1.fwsc   # flash a connected FM-1 over USB
 ```
 
 ## Tested on the unit
@@ -106,7 +107,7 @@ confirmed by the identity the unit answers (`python3 tools/fm1_install.py --info
 `tools/gen_hub.py` makes the hub's data from the firmware source and copies the web build into it:
 
 ```bash
-python3 tools/gen_hub.py --version 3.0
+python3 tools/gen_hub.py --version 3.1
 ```
 
 - `hub/glitch-data.js` — the scales (`firmware/src/scale.c`), the factory sounds (`store.c`) and the sources.
