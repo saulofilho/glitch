@@ -1,5 +1,7 @@
 # GL!TCH
 
+[![Available on the FM-1 Firmware Hub](https://img.shields.io/badge/FM--1%20Firmware%20Hub-available-2ea44f)](https://thefirmwarehub.com/firmware/glitch/)
+
 **A neon-noir groovebox firmware for the M-VAVE FM-1.** Blade Runner factory sounds, six cyber scales, four tracks and
 seven sources, tape and megacity space — under a glitched sky.
 
