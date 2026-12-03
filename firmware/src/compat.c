@@ -27,7 +27,7 @@ static void compat_fill_seq(void)               /* every track's pattern: a vari
         for (k = 0; k < SEQ_N; k++) {
             seq_step_t *s = &seq[t].pat[0].st[k];
             if (!cp_r(4)) {                     /* (an empty step) */
-                s->note = 0, s->chance = 100, s->ratchet = 1, s->len = 1, s->chord = 0, s->lmask = 0;
+                s->note = 0, s->chance = 100, s->ratchet = 1, s->len = 1, s->chord = 0, s->lmask = 0, s->gl = 0;
                 continue;
             }
             s->note = 1 + cp_r(127), s->chance = cp_r(101), s->ratchet = 1 + cp_r(4), s->len = 1 + cp_r(SEQ_N);
@@ -115,7 +115,7 @@ static void compat_exit(void)                   /* firmware/src/host.c: at the e
         }
         pk_work(st_img);
 #ifdef FX2_PK
-        compat_hex(f, "work", st_img, WORK_PK - FX2_PK);   /* (V1.0's part: V2's MASTER and DRIVE after it, not 1.0's) */
+        compat_hex(f, "work", st_img, WORK_PK - FX2_PK - GL_ALL);   /* (V1.0's part: V2's MASTER and DRIVE after it, then GL!TCH 3.0's glitches: not 1.0's) */
 #else
         compat_hex(f, "work", st_img, WORK_PK);
 #endif
@@ -135,7 +135,7 @@ static void host_work_in(const uint8_t *p, uint32_t n)   /* (V3.0: an older vers
     uint32_t v;
     for (v = 0; v < NOBJV; v++) {
         const uint16_t *r = OBJ_VERS[v];
-        if (WORK_LEN(r[1], r[2], r[3], r[4], r[5], r[6]) == n) { uk_work(p, UW_GLOBALS | UW_CHAIN, r); return; }
+        if (WORK_LEN(r[1], r[2], r[3], r[4], r[5], r[6], r[7]) == n) { uk_work(p, UW_GLOBALS | UW_CHAIN, r); return; }
     }
     printf("work: %u bytes, not %u\n", n, (unsigned)WORK_PK);
 }

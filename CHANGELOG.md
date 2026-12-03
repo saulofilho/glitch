@@ -3,13 +3,16 @@
 All notable changes to GL!TCH are noted here. The firmware engine follows GR!MM; this file tracks GL!TCH's own
 identity (sounds, scales, hub) and releases.
 
-## [3.0-beta] — unreleased (branch `grimm-3.0`)
+## [3.0-beta] — unreleased
 
 - **On GR!MM 3.0** (was 2.0.2): its themes, the LEVELS page, DRIVE as a send, CLICK, a scale per track (MODE SOLO),
   GENERATE saved with the project, song mode that keeps tracks running.
 - **THEME GLITCH**, the fourth theme and the one GL!TCH opens on: the glitched landscape on HOME and at boot, GL!TCH's
   palette. GR!MM's EYE, BRUTAL and MINIMAL stay, one turn of SYSTEM 3's THEME away.
 - The scales only renamed in 2.0 are back to their names: NATURAL MINOR, DORIAN, MINOR PENTATONIC.
+- **The glitch lane, its engine** (no page on the unit yet): every step can carry a glitch — STUT 16, STUT 32, REVERSE,
+  TAPE STOP, CRUSH, CHOP, THROW, DROP — with a chance of its own; it sounds on the whole output for the step's length.
+  Saved with the project (save version 9) and the slots; COPY / PASTE carry it; older projects load with none.
 
 ## Unreleased
 

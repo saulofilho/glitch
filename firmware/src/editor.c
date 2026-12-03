@@ -136,7 +136,7 @@ static uint32_t ed_commit(uint32_t o)
             s.ver = SET_VER, s.latch = 0;
         }
         if (s.ver != SET_VER || s.oct < -2 || s.oct > 2 || s.tune < -50 || s.tune > 50 || s.col > 3u ||
-            s.mch > MCH_MAX || s.scr > 4u || s.out > 1u || s.nlk > NLINK || s.clk >= CK_N || (s.latch & ~0x73u) || (s.latch >> 4 & 3u) >= THEME_N)
+            s.mch > MCH_MAX || s.scr > 4u || s.out > 1u || s.nlk > NLINK || s.clk >= CK_N || (s.latch & ~0xF3u) || (s.latch >> 4 & 3u) >= THEME_N)
             return ER_BAD;
         for (i = 0; i < s.nlk; i++)
             if (s.lk[i][1] >= NPAGE || s.lk[i][2] > 3u || s.lk[i][3] > 3u) return ER_BAD;

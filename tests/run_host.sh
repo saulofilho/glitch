@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 mkdir -p build/host
 cc -O2 -Wall -Wno-unused-function -DDINGHY_HOST -DAPP_VER="\"${APP_VER:-3.0-dev}\"" -Ifirmware/src -Ifirmware/gen -o build/host/grimm firmware/src/grimm.c
-GRIMM_MASTER=1022 GRIMM_RAW_OUT=build/host/grimm.raw build/host/grimm build/host/grimm   # (V2: MASTER as web/test_web.mjs turns it: 1022, Q12 4080)
+GRIMM_GL_FIRST=1 GRIMM_MASTER=1022 GRIMM_RAW_OUT=build/host/grimm.raw build/host/grimm build/host/grimm   # (GL!TCH: as the FM-1 and the browser start: THEME GLITCH, web/test_web.mjs compares)   # (V2: MASTER as web/test_web.mjs turns it: 1022, Q12 4080)
 python3 - <<'PY'
 from pathlib import Path
 from PIL import Image
@@ -107,6 +107,8 @@ python3 tests/keylights_test.py build/host/grimm
 python3 tests/chordvoice_test.py build/host/grimm
 # GR!MM V3.0 THEMES: EYE is pixel-identical to GR!MM before the theme layer (the boot screen, every page, a playing state); BRUTAL (tests/theme_test.py)
 python3 tests/theme_test.py build/host/grimm
+# GL!TCH 3.0: the glitch lane (a step's glitch on the output for its length: the eight, the chance, mute, STOP, saves, slots, COPY)
+python3 tests/glitch_test.py build/host/grimm
 # GL!TCH: its theme, GLITCH (HOME's landscape, the boot, THEME GLITCH the first time)
 python3 tests/glitch_theme_test.py build/host/grimm
 # GR!MM V3.0 THEMES, stage 1: BRUTAL: THEME saved and read before the boot screen, HOME, the knob blocks, messages, chips, every page in its frame, the polygon and line drawing (tests/brutal_test.py)

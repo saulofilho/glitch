@@ -136,10 +136,10 @@ env = dict(os.environ, GRIMM_SAVE_OUT=str(OUT / "saves.bin"))
 (OUT / "save.txt").write_text("300 enc 2 -10\n9000 end\n")   # (T1's VOLUME 100 -> 90: an autosave)
 subprocess.run([EXE, str(OUT / "save"), str(OUT / "save.txt")], capture_output=True, check=True, env=env)
 img = bytearray((OUT / "saves.bin").read_bytes())
-WORK_PK = 2576
 sec = max((1, 2), key=lambda s: int.from_bytes(img[4096 * s + 4:4096 * s + 8], "little")
           if img[4096 * s:4096 * s + 4] == b"GRMK" else -1)   # (the WORK pair's newer copy)
 o = 4096 * sec
+WORK_PK = img[o + 10] | img[o + 11] << 8        # (its length, from its header: GL!TCH 3.0's is longer, its glitches after)
 img[o + 12 + 1] = 127                           # T1: VA's WAVE
 img[o + 12 + 4 * 52:o + 12 + 4 * 52 + 16] = b"\xff" * 16   # TAPE, GRAIN, DELAY, SPACE's knobs
 img[o + 12 + WORK_PK:o + 16 + WORK_PK] = zlib.crc32(bytes(img[o:o + 12 + WORK_PK])).to_bytes(4, "little")

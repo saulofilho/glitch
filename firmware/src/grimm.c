@@ -158,6 +158,12 @@ static uint32_t xb_used;                        /* audio: bit 0 the DRIVE bus fe
 static volatile uint32_t trk_mute, trk_solo;    /* main loop: GLO held + white keys 1..4, 5..8 (bit t: track t) */
 enum { PF_REV, PF_ECHO, PF_TAPE, PF_BACK, PF_FDOWN, PF_FUP, PF_STUT, NPF };   /* the FX layer's tricks: G3 .. F4 */
 static volatile uint32_t pf_held;               /* main loop: bit PF_: its key held (FX held + it; perform.c) */
+/* (GL!TCH 3.0) the glitch lane: a step's glitch (seq.c seq_glitch) sounds on the whole output for the step's length, through
+ * PERFORM's tricks (perform.c) or its own (CRUSH, CHOP). A step's byte: bits 0..3 the glitch (GL_), 4..7 its chance (n: (n + 1) / 16) */
+enum { GL_NONE, GL_STUT16, GL_STUT32, GL_REV, GL_TAPE, GL_CRUSH, GL_CHOP, GL_THROW, GL_DROP, NGL };
+static volatile uint32_t gl_type;               /* audio: the glitch sounding now (GL_; 0: none) */
+static uint32_t gl_left, gl_fires;              /* audio: its ticks to go; how many have fired (host mode's probe) */
+#define PF_NOW (pf_held | (gl_type == GL_THROW ? 1u << PF_REV | 1u << PF_ECHO : 0u))   /* (the sends: a hand's THROWs, the lane's) */
 static volatile uint32_t fx_lock;               /* (V3.0) FX + OCT-: the FX layer locked open, as if FX were held, till HOME; not saved (power-on: unlocked) */
 static void perform_render(int32_t *out, uint32_t n, uint32_t pb);
 static volatile uint32_t trk_quiet;             /* audio: the tracks silent (muted, or another soloed: mute_watch) */
@@ -383,9 +389,9 @@ static void mix_tracks(int32_t *out, uint32_t used, uint32_t n)   /* the soundin
         int32_t pan = lfo_move(t, LD_PAN, clamp(trk[t].pan, 0, 127), 127), g[6];
         g[0] = mulq15(lv, pan <= 64 ? 32767 : (127 - pan) * 520);   /* PAN: the far side down, the near one full */
         g[1] = mulq15(lv, pan >= 64 ? 32767 : pan * 512);
-        g[2] = mulq15(lv, pf_held >> PF_ECHO & 1u ? 127 * 258 : fx_send(t, clamp(trk[t].dly, 0, 127)));   /* the sends:
+        g[2] = mulq15(lv, PF_NOW >> PF_ECHO & 1u ? 127 * 258 : fx_send(t, clamp(trk[t].dly, 0, 127)));   /* the sends:
                                                  * after LEVEL (ECHO THROW, REV THROW held: full) */
-        g[3] = mulq15(lv, pf_held >> PF_REV & 1u ? 127 * 258 : fx_send(t, lfo_move(t, LD_REV, clamp(trk[t].rev, 0, 127), 127)));
+        g[3] = mulq15(lv, PF_NOW >> PF_REV & 1u ? 127 * 258 : fx_send(t, lfo_move(t, LD_REV, clamp(trk[t].rev, 0, 127), 127)));
         g[4] = mulq15(lv, fx_send(t, lfo_move(t, LD_GRAIN, clamp(trk[t].grn, 0, 127), 127)));
         g[5] = trk[t].drv > 0 && dr_on() ? mulq15(lv, fx_send(t, clamp(trk[t].drv, 0, 127))) : 0;   /* (V2: DRIVE's send; 0:
                                                  * none, nothing done; V3.0: the DRIVE page at AMOUNT 0 or MIX 0: none either) */
@@ -2251,7 +2257,7 @@ static void lock_turn(uint32_t k, int32_t d)
  * keys' octave, some steps OFF), SHIFT LEFT / RIGHT (round within STEPS, with the locks), COPY, PASTE (steps, locks,
  * STEPS; across tracks), DOUBLE (steps 1..STEPS onto STEPS + 1 .., STEPS twice, 64 at most), MUTATE (2 or 3 steps a
  * little: a note a scale step or two on, a step on or off). Each but COPY undoable */
-static uint8_t clip[SEQ_PK + LOCK_PK];          /* COPY's pattern (packed: its steps, locks, STEPS) */
+static uint8_t clip[SEQ_PK + LOCK_PK + GL_PK];  /* COPY's pattern (packed: its steps, locks, STEPS; GL!TCH: its glitches) */
 static uint32_t clip_ok, tl_rng = 0x6C8E9CF5u;
 static uint32_t tl_rnd(uint32_t n)
 {
@@ -2260,12 +2266,12 @@ static uint32_t tl_rnd(uint32_t n)
 }
 static void step_off(seq_step_t *s)
 {
-    s->note = 0, s->chance = 100, s->ratchet = 1, s->len = 1, s->chord = 0, s->lmask = 0;
+    s->note = 0, s->chance = 100, s->ratchet = 1, s->len = 1, s->chord = 0, s->lmask = 0, s->gl = 0;
     s->lv[0] = s->lv[1] = s->lv[2] = s->lv[3] = 0;
 }
 static void step_cp(seq_step_t *d, const seq_step_t *s)
 {
-    d->note = s->note, d->chance = s->chance, d->ratchet = s->ratchet, d->len = s->len, d->chord = s->chord;
+    d->note = s->note, d->chance = s->chance, d->ratchet = s->ratchet, d->len = s->len, d->chord = s->chord, d->gl = s->gl;
     d->lmask = s->lmask, d->lv[0] = s->lv[0], d->lv[1] = s->lv[1], d->lv[2] = s->lv[2], d->lv[3] = s->lv[3];
 }
 static int32_t tl_note(uint32_t c)              /* a note near c, in the SCALE */
@@ -2306,12 +2312,12 @@ static void seq_tool(uint32_t w, uint32_t base)
         }
         break;
     case 4:                                     /* COPY */
-        pk_seq(clip, sel), pk_lock(clip + SEQ_PK, sel);
+        pk_seq(clip, sel), pk_lock(clip + SEQ_PK, sel), pk_gl(clip + SEQ_PK + LOCK_PK, sel);
         clip_ok = 1;
         break;
     case 5: {                                   /* PASTE: steps, locks, STEPS (DIVISION, SWING, PLAY MODE stay) */
         int32_t dv = seq[sel].div, sw = seq[sel].swing, md = seq[sel].mode;
-        uk_seq(clip, sel, SEQ_PK), uk_lock(clip + SEQ_PK, sel, LOCK_PK);
+        uk_seq(clip, sel, SEQ_PK), uk_lock(clip + SEQ_PK, sel, LOCK_PK), uk_gl(clip + SEQ_PK + LOCK_PK, sel);
         seq[sel].div = dv, seq[sel].swing = sw, seq[sel].mode = md;
         break;
     }
@@ -2379,6 +2385,16 @@ static void app_main(void)
     sys_load();                                 /* (the settings: the octave, SYSTEM's; the accent before the boot
                                                  * screen) */
 #ifdef DINGHY_HOST
+    if (getenv("GRIMM_GL")) {                   /* (GL!TCH, host mode, tests/glitch_test.py: steps' glitches "T.STEP=BYTE,..": T 1..4, STEP 1..64) */
+        const char *p = getenv("GRIMM_GL");
+        while (*p) {
+            int a = 0, b = 0, c = 0, n = 0;
+            if (sscanf(p, "%d.%d=%i%n", &a, &b, &c, &n) != 3) break;
+            if (a >= 1 && a <= (int)NT && b >= 1 && b <= (int)SEQ_N) seq[a - 1].pat[0].st[b - 1].gl = (uint8_t)c;
+            p += n;
+            if (*p == ',') p++;
+        }
+    }
     if (getenv("GRIMM_THEME")) {                /* (host mode, tests/stress.sh: THEME N from the start, as if saved) */
         sy_theme = atoi(getenv("GRIMM_THEME"));
         if (getenv("GRIMM_GLOW")) sy_glow = atoi(getenv("GRIMM_GLOW"));

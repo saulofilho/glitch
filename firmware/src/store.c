@@ -48,23 +48,26 @@
 #define SLOT_LEN(tn, sq, lk) (4u + NT * ((tn) + (sq) + (lk)))   /* a slot: [0] used, its tracks, sequences, locks */
 #define SONG_PK 20u                             /* the song: its chain (16), MODE, the mutes and solos, 2 spare */
 #define FX2_PK 8u                               /* (V2, version 8) MASTER's four, DRIVE's four */
-#define WORK_LEN(tn, sg, sq, lk, fm, fx) (NT * ((tn) + (sq) + (lk)) + 16u + 4u + (sg) + (fm) + (fx))   /* the working
+#define GL_PK SEQ_N                             /* (GL!TCH 3.0, version 9) a track's glitches: a byte a step */
+#define GL_ALL (GL_PK * NT)
+#define WORK_LEN(tn, sg, sq, lk, fm, fx, gl) (NT * ((tn) + (sq) + (lk)) + 16u + 4u + (sg) + (fm) + (fx) + (gl))   /* the working
                                                  * project: tracks, effects, tempo, slot, .., sequences, locks, the
                                                  * song, the FM patches, MASTER and DRIVE (an older version's sizes: sg
                                                  * 0 before the song, lk 0 before locks, fm 0 before the FM patches, fx
                                                  * 0 before V2) */
 #define SLOT_PK SLOT_LEN(TRK_PK, SEQ_PK, LOCK_PK)
 #define SLOT_ALL (SLOT_PK + FM_ALL)             /* a slot in RAM: SLOT_PK, its FM patches after (the stream's tail) */
-#define WORK_PK WORK_LEN(TRK_PK, SONG_PK, SEQ_PK, LOCK_PK, FM_ALL, FX2_PK)
+#define WORK_PK WORK_LEN(TRK_PK, SONG_PK, SEQ_PK, LOCK_PK, FM_ALL, FX2_PK, GL_ALL)
 #define OBJ_HDR 12u                             /* magic, the save count, type, version, length */
 #define OBJ_MAGIC 0x4B4D5247u                   /* "GRMK" */
-#define OBJ_VER 8u
+#define OBJ_VER 9u
 #define SLS_VER 6u                              /* the slots' stream (its layout as version 6's) */
-#define NOBJV 7u
-static const uint16_t OBJ_VERS[NOBJV][7] = {{8, 52, 20, 260, 288, FM_ALL, FX2_PK}, {7, 52, 20, 260, 288, FM_ALL, 0},
-                                            {6, 52, 20, 260, 288, 0, 0}, {5, 52, 20, 196, 0, 0, 0},
-                                            {4, 52, 0, 196, 0, 0, 0}, {3, 48, 0, 196, 0, 0, 0},
-                                            {2, 44, 0, 196, 0, 0, 0}};   /* the versions loaded, newest first: a
+#define NOBJV 8u
+static const uint16_t OBJ_VERS[NOBJV][8] = {{9, 52, 20, 260, 288, FM_ALL, FX2_PK, GL_ALL},   /* (GL!TCH 3.0: the glitches) */
+                                            {8, 52, 20, 260, 288, FM_ALL, FX2_PK, 0}, {7, 52, 20, 260, 288, FM_ALL, 0, 0},
+                                            {6, 52, 20, 260, 288, 0, 0, 0}, {5, 52, 20, 196, 0, 0, 0, 0},
+                                            {4, 52, 0, 196, 0, 0, 0, 0}, {3, 48, 0, 196, 0, 0, 0, 0},
+                                            {2, 44, 0, 196, 0, 0, 0, 0}};   /* the versions loaded, newest first: a
                                                  * track's, the song's, a sequence's, the locks', the FM patches', MASTER
                                                  * and DRIVE's size (7, GR!MM 1.0's: before MASTER and DRIVE; 6: before
                                                  * the FM patches; 5: before chord steps and locks; 4: before the song;
@@ -76,7 +79,7 @@ enum { OBJ_WORK, OBJ_SLOTS };
 enum { CAT_DRONE, CAT_PAD, CAT_BELL, CAT_ORGAN, CAT_KEYS, CAT_BASS, CAT_TEXTURE, CAT_VOICE, CAT_OTHER, NCAT };
 static const char *const CAT_NAME[NCAT] = {"DRONE", "PAD", "BELL", "ORGAN", "KEYS", "BASS", "TEXTURE", "VOICE", "OTHER"};
 _Static_assert(NENG <= PK_ENG, "a save keeps every source's settings");
-_Static_assert(SND_N * SND_SIZE <= 4096u && OBJ_HDR + WORK_PK + 4u <= 4096u && 4u * SLOT_ALL <= SLS_N * SLS_P &&
+_Static_assert(SND_N * SND_SIZE <= 4096u && OBJ_HDR + WORK_PK + 4u <= 4096u && 4u * (SLOT_ALL + GL_ALL) <= SLS_N * SLS_P &&
                SAVE_NSECT >= 3u + SLS_N, "the save sectors");
 
 /* the factory sounds: GR!MM's own (first drafts), records as the user's (no CRC: in the image, read-only), first in
@@ -170,6 +173,7 @@ static const char *snd_fname(const uint8_t *r)  /* a factory sound's name, or 0 
 
 static uint8_t st_img[4096] __attribute__((section(".pool")));   /* a sector as it will be written */
 static uint32_t st_gen;                         /* + 1 a save (the screens: what they list has changed) */
+static uint8_t slot_gl[4][GL_ALL];             /* (GL!TCH 3.0) A..D's glitches: the slots' stream's tail, after their FM patches */
 static uint8_t slots[4][SLOT_ALL];              /* A..D, packed ([0]: used), each its FM patches after SLOT_PK */
 static uint32_t slot_dirty, slot_lost, slot_up; /* slots to write (autosave); lost at power-on (bit: slot); slot_up:
                                                  * the old copies' newest sector + 1, an upgrade to write */
@@ -589,6 +593,19 @@ static const uint8_t *uk_track(const uint8_t *q0, uint32_t t, int isr, uint32_t 
     }
     return q0 + n;
 }
+static void pk_gl(uint8_t *q, uint32_t t)      /* (GL!TCH 3.0) a track's glitches: a byte a step (a glitch past GL_ saved as none) */
+{
+    uint32_t k;
+    for (k = 0; k < SEQ_N; k++) {
+        uint32_t g = seq[t].pat[0].st[k].gl;
+        q[k] = (uint8_t)((g & 15u) < NGL ? g : 0u);
+    }
+}
+static void uk_gl(const uint8_t *q, uint32_t t) /* (q 0: none) */
+{
+    uint32_t k;
+    for (k = 0; k < SEQ_N; k++) seq[t].pat[0].st[k].gl = (uint8_t)(q && (q[k] & 15u) < NGL ? q[k] : 0u);
+}
 static uint8_t *pk_seq(uint8_t *q, uint32_t t)
 {
     const seq_pat_t *P = &seq[t].pat[0];
@@ -677,13 +694,14 @@ static void pk_work(uint8_t *q)
     q[2] = (uint8_t)clamp(mf_type, 0, NFTYPE - 1), q[3] = (uint8_t)clamp(mf_pos, 0, NMPOS - 1);
     q[4] = (uint8_t)clamp(dr_amt, 0, 127), q[5] = (uint8_t)clamp(dr_type, 0, NDTYPE - 1);
     q[6] = (uint8_t)clamp(dr_tone, 0, 127), q[7] = (uint8_t)clamp(dr_mix, 0, 127);
+    for (t = 0; t < NT; t++) pk_gl(q + FX2_PK + t * GL_PK, t);   /* (GL!TCH 3.0) the glitches */
 }
 enum { UW_GLOBALS = 1, UW_CHAIN = 2 };
 static void uk_work(const uint8_t *q, uint32_t f, const uint16_t *vs)   /* (f: UW_GLOBALS, the effects, tempo, slot,
                                                  * SCALE, MODE, mutes too; UW_CHAIN, the song's chain too; vs: its
                                                  * version's row of OBJ_VERS, the sizes) */
 {
-    uint32_t t, k, tn = vs[1], sg = vs[2], sq = vs[3], lk = vs[4], fm = vs[5], fx = vs[6];
+    uint32_t t, k, tn = vs[1], sg = vs[2], sq = vs[3], lk = vs[4], fm = vs[5], fx = vs[6], gl = vs[7];
     int globals = (f & UW_GLOBALS) != 0;
     const uint8_t *w0 = q;
     for (t = 0; t < NT; t++) q = uk_track(q, t, 0, tn);
@@ -700,6 +718,7 @@ static void uk_work(const uint8_t *q, uint32_t f, const uint16_t *vs)   /* (f: U
     for (t = 0; t < NT; t++) uk_fm(fm ? q + sg + t * FM_PK : 0, t);   /* (saved before them: the PATCH as built) */
     for (t = 0; t < NT; t++) own_uk(fm && tn > 46u ? w0 + t * tn : 0, fm ? q + sg + t * FM_PK : 0, t);   /* (V3.0: the tracks' own SCALEs; before the FM patches: none) */
     for (t = 0; t < NT; t++) gen_uk(fm ? q + sg + t * FM_PK : 0, t);   /* (V3.0: GENERATE; before the FM patches: all off, the defaults) */
+    for (t = 0; t < NT; t++) uk_gl(gl ? q + sg + fm + fx + t * GL_PK : 0, t);   /* (GL!TCH 3.0: the glitches; saved before them: none) */
     if (globals) {                              /* (V2) MASTER, DRIVE; saved before them: MASTER open, DRIVE off */
         const uint8_t *x = q + sg + fm;
         mf_cut = fx ? clamp(x[0], 0, 127) : 127, mf_res = fx ? clamp(x[1], 0, 127) : 0;
@@ -760,7 +779,7 @@ static const uint8_t *obj_find(uint32_t type, const uint16_t **vs, uint32_t *s_o
     uint32_t v;
     for (v = type == OBJ_SLOTS ? 2u : 0u; v < NOBJV; v++) {
         const uint16_t *r = OBJ_VERS[v];
-        uint32_t len = type == OBJ_WORK ? WORK_LEN(r[1], r[2], r[3], r[4], r[5], r[6]) : 4u * SLOT_LEN(r[1], r[3], r[4]);
+        uint32_t len = type == OBJ_WORK ? WORK_LEN(r[1], r[2], r[3], r[4], r[5], r[6], r[7]) : 4u * SLOT_LEN(r[1], r[3], r[4]);
         const uint8_t *f = obj_newest(type, len, r[0], s_out);
         if (f) { *vs = r; return f; }
     }
@@ -793,9 +812,12 @@ static uint8_t *sls_byte(uint32_t b)            /* the slot byte at stream byte 
 {
     if (b < 4u * SLOT_PK) return &slots[b / SLOT_PK][b % SLOT_PK];
     b -= 4u * SLOT_PK;
-    return b < 4u * FM_ALL ? &slots[b / FM_ALL][SLOT_PK + b % FM_ALL] : 0;
+    if (b < 4u * FM_ALL) return &slots[b / FM_ALL][SLOT_PK + b % FM_ALL];
+    b -= 4u * FM_ALL;                           /* (GL!TCH 3.0: the glitches; a stream saved before: zeros there, none) */
+    return b < 4u * GL_ALL ? &slot_gl[b / GL_ALL][b % GL_ALL] : 0;
 }
 static uint32_t sls_fm(uint32_t k) { return (4u * SLOT_PK + k * FM_ALL) / SLS_P; }   /* slot k's FM patches' sector */
+static uint32_t sls_gl(uint32_t k) { return (4u * (SLOT_PK + FM_ALL) + k * GL_ALL) / SLS_P; }   /* (GL!TCH 3.0) its glitches' first sector (they may run into the next: written with it) */
 static const uint8_t *sls_ok(uint32_t i)        /* sector i, good (its CRC), or 0 */
 {
     const uint8_t *f = save_flash(3u + i);
@@ -844,7 +866,7 @@ static int slots_save_(void)                    /* the slots changed, their sect
     static const uint8_t ORD[2][SLS_N] = {{2, 1, 0}, {2, 0, 1}};   /* (the old newest in sector 3 + 0, or + 1) */
     uint32_t m = 0, k, n;
     for (k = 0; k < 4u; k++)
-        if (slot_dirty >> k & 1u) m |= sls_of(k) | 1u << sls_fm(k);
+        if (slot_dirty >> k & 1u) m |= sls_of(k) | 1u << sls_fm(k) | 1u << sls_gl(k) | 1u << ((4u * (SLOT_PK + FM_ALL) + (k + 1u) * GL_ALL - 1u) / SLS_P);
     for (n = 0; n < SLS_N; n++) {
         uint32_t i = slot_up ? ORD[slot_up == 3u ? 0 : 1][n] : n;
         if ((m >> i & 1u) && sls_write(i)) return -1;
@@ -931,11 +953,22 @@ static void store_boot(void)                    /* power-on: the newest good cop
             uint32_t sb = 4u * SLOT_PK + k * FM_ALL + b;
             slots[k][SLOT_PK + b] = good >> sls_fm(k) & 1u ? save_flash(3u + sb / SLS_P)[OBJ_HDR + sb % SLS_P] : 0u;
         }
+        for (b = 0; b < GL_ALL; b++) {           /* (GL!TCH 3.0) its glitches (their sector not good, or saved before them: none) */
+            uint32_t sb = 4u * (SLOT_PK + FM_ALL) + k * GL_ALL + b;
+            slot_gl[k][b] = good >> (sb / SLS_P) & 1u ? save_flash(3u + sb / SLS_P)[OBJ_HDR + sb % SLS_P] : 0u;
+        }
     }
 }
 
 /* ---- the slots A..D */
-static void slot_save(uint32_t s) { pk_slot(slots[s & 3u]); slot_cur = (int32_t)(s & 3u); slot_dirty |= 1u << (s & 3u); }
+static void slot_save(uint32_t s)
+{
+    uint32_t t;
+    pk_slot(slots[s & 3u]);
+    for (t = 0; t < NT; t++) pk_gl(slot_gl[s & 3u] + t * GL_PK, t);   /* (GL!TCH 3.0: its glitches) */
+    slot_cur = (int32_t)(s & 3u);
+    slot_dirty |= 1u << (s & 3u);
+}
 static void slot_erase(uint32_t s) { slots[s & 3u][0] = 0; slot_dirty |= 1u << (s & 3u); }
 static int slot_used(uint32_t s) { return slots[s & 3u][0] == 1u; }
 static int slot_has(uint32_t s, uint32_t t)     /* slot s used, track t's sequence in it with a note (SONG's lanes) */
@@ -951,11 +984,13 @@ static void slot_recall(uint32_t s)             /* now (stopped) */
 {
     if (!slot_used(s)) return;
     uk_slot(slots[s & 3u], 0);
+    { uint32_t t; for (t = 0; t < NT; t++) uk_gl(slot_gl[s & 3u] + t * GL_PK, t); }   /* (GL!TCH 3.0: its glitches) */
     slot_cur = (int32_t)(s & 3u);
 }
 static void slot_apply_isr(uint32_t s)          /* the audio ISR, at the bar (seq.c): the slot in, its sequences from step 1 */
 {
     uk_slot(slots[s & 3u], 1);
+    { uint32_t t; for (t = 0; t < NT; t++) uk_gl(slot_gl[s & 3u] + t * GL_PK, t); }   /* (GL!TCH 3.0: its glitches) */
     slot_cur = (int32_t)(s & 3u);
 }
 static void project_new(void)                   /* NEW: the four tracks' power-on sounds, empty sequences */

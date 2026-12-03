@@ -156,7 +156,7 @@ function setConn(c) {
   } else {
     const i = c.info;
     [["CONNECTED TO", c.kind === "virtual" ? "THE VIRTUAL FM-1 (THIS PAGE)" : `THE FM-1 OVER USB (${c.transport.output.name})`],
-     ["FIRMWARE", "GR!MM " + i.firmware], ["EDITOR PROTOCOL", i.proto + (c.live ? " (LIVE EDITING)" : " (NO LIVE EDITING: INSTALL 26B2)")],
+     ["FIRMWARE", "GL!TCH " + i.firmware], ["EDITOR PROTOCOL", i.proto + (c.live ? " (LIVE EDITING)" : " (NO LIVE EDITING: INSTALL 26B2)")],
      ["USER SOUND SLOTS", i.sounds], ["FACTORY SOUNDS", i.factory], ["SAMPLE SLOTS IN USE", `${i.samplesUsed} OF ${i.sampleSlots}`]]
       .forEach(([k, v]) => { const r = el("tr", {}, t); el("td", {}, r, k); el("td", {}, r, String(v)); });
   }
@@ -869,7 +869,7 @@ function drawFx() {
     el("h3", {}, g, page);
     if (page === "DRIVE")                                    // (GR!MM 3.0: a send effect; 2.x: the whole mix)
       el("p", { cls: "note" }, g, !conn || songSupported(conn.info.firmware) ? "HEARD THROUGH THE TRACKS' DRIVE SENDS (TRACK SENDS BELOW); AMOUNT 0 OR MIX 0: NONE" :
-         "GR!MM 2.X: DRIVES THE WHOLE MIX; THE TRACK SENDS BORROW ITS TYPE AND TONE");
+         "GL!TCH 2.X: DRIVES THE WHOLE MIX; THE TRACK SENDS BORROW ITS TYPE AND TONE");
     knobs.forEach((kn, k) => {
       const i = p * 4 + k, set = (x) => { v[i] = x; fxSend(i, x); };
       if (Array.isArray(kn)) choice(g, kn[0], kn[1], () => v[i], set, true);
@@ -1011,7 +1011,7 @@ function drawSeq() {
   drawSqTabs(), drawSqTrack(), drawSqGrid(), drawSqStep(), drawSong(), sqStatus(), sqRecStatus();
 }
 const sqNeedsV2 = () => {
-  if (conn.info.slotSize !== SEQ.SLOT_LEN) throw new EditorError("THIS FM-1'S SLOTS ARE NOT GR!MM 2.0'S: THE SEQUENCER NEEDS GR!MM 2.0", 0);
+  if (conn.info.slotSize !== SEQ.SLOT_LEN) throw new EditorError("THIS FM-1'S SLOTS ARE NOT GL!TCH'S: THE SEQUENCER NEEDS GL!TCH 2.0 OR LATER", 0);
 };
 $("sq-import").onclick = () => job("IMPORT SLOT", async () => {
   sqNeedsV2();
@@ -1024,7 +1024,7 @@ $("sq-now").onclick = () => job("IMPORT", async () => {
   sqNeedsV2();
   let w;
   try { w = await conn.client.get(OBJ.WORK, SEQ.WORK_LEN); } catch (e) {
-    throw e.rc === 1 ? new EditorError("THE FM-1 DID NOT GIVE ITS PROJECT: TRY AGAIN IN A MOMENT (OR IT IS NOT GR!MM 2.0)", 1) : e;
+    throw e.rc === 1 ? new EditorError("THE FM-1 DID NOT GIVE ITS PROJECT: TRY AGAIN IN A MOMENT (OR IT IS NOT GL!TCH 2.0 OR LATER)", 1) : e;
   }
   setSq(patternsFromWork(w), [0, 1, 2, 3].map((t) => slotTrack(w, t, 0)), `WHAT THE ${conn.kind === "virtual" ? "VIRTUAL " : ""}FM-1 PLAYS NOW`, false);
   return "IMPORTED: THE FOUR PATTERNS THE FM-1 HAS NOW ARE IN THE GRID";

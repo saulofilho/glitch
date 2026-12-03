@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 GR!MM
-// The browser build against host mode: runs web/dist/grimm.wasm as web/worklet.js does (Asyncify), one millisecond at
+// The browser build against host mode: runs web/dist/glitch.wasm as web/worklet.js does (Asyncify), one millisecond at
 // a time, with firmware/src/host.c's script, and compares with what tests/run_host.sh made:
 //   - the sound, sample for sample (GR!MM V2: the app applies MASTER, fm1_master: tests/run_host.sh renders at the
 //     knob's 1022, as here; its 24-bit words, build/host/grimm.raw, rounded as the page's floats are here);
@@ -28,7 +28,7 @@ import { Client, VirtualFM1, LiveSender, MidiTransport, findFM1, OBJ, parseSound
          songSupported, songLength, songToFile, songFromFile } from "./editor_core.js";
 
 let ex, data, size, started = false, rewinding = false;
-const { instance } = await WebAssembly.instantiate(readFileSync("web/dist/grimm.wasm"), {
+const { instance } = await WebAssembly.instantiate(readFileSync("web/dist/glitch.wasm"), {
   env: {
     web_yield() {
       if (rewinding) { ex.asyncify_stop_rewind(); rewinding = false; return; }
@@ -150,7 +150,7 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
 // the editor
 {
   const eq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
-  const vf = await VirtualFM1.create(readFileSync("web/dist/grimm.wasm"));
+  const vf = await VirtualFM1.create(readFileSync("web/dist/glitch.wasm"));
   vf.warmUp();
   const cl = new Client(vf), info = await cl.info(), meta = vf.meta();
   check(info.proto === 2 && info.sounds === 64 && info.slotSize === 2532 && info.setSize === 170 && info.factory === 44,
@@ -242,13 +242,13 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
       const kept = withSettings(t1, { mch: 0, clk: 0, latch: 1, velocity: 0 });
       await cl.put(OBJ.SET, kept, info.fmt);
       const t2 = await cl.get(OBJ.SET, info.setSize), rcs = [];
-      for (const b of [0x30, 0x70, 0x80]) {
+      for (const b of [0x08, 0x48, 0x8C]) {   // (GL!TCH: 0x30 is THEME GLITCH, 0x80 the settings' mark: valid; bit 3 is no setting)
         const x = Uint8Array.from(t2); x[SET_V2] = b;
         try { await cl.put(OBJ.SET, x, info.fmt); rcs.push(0); } catch (e) { rcs.push(e.rc); }
       }
-      check(t1[SET_V2] === ((cur[SET_V2] & 3) | 0x10) && (t2[SET_V2] & 0x30) === 0x10 && (t2[SET_V2] & 1) === 1 && rcs.every((r) => r === 2) &&
+      check((t1[SET_V2] & 0x7F) === ((cur[SET_V2] & 3) | 0x10) && (t2[SET_V2] & 0x30) === 0x10 && (t2[SET_V2] & 1) === 1 && rcs.every((r) => r === 2) &&
             (await cl.get(OBJ.SET, info.setSize))[SET_V2] === t2[SET_V2],
-            `editor: SETTINGS: THEME BRUTAL (bit 4) written and read back, kept when LATCH is changed by the editor; a theme past MINIMAL, GLOW with it and the bits above are refused (${rcs})`);
+            `editor: SETTINGS: THEME BRUTAL (bit 4) written and read back, kept when LATCH is changed by the editor; a bit that is no setting (bit 3, alone, with GLOW, with the mark) is refused (${rcs})`);
       th[SET_V2] = (cur[SET_V2] & 3) | 0x60;                   // (MINIMAL, GLOW on: bits 5 and 6: written, read back, kept when VELOCITY changes)
       await cl.put(OBJ.SET, th, info.fmt);
       const m1 = await cl.get(OBJ.SET, info.setSize);
@@ -273,17 +273,17 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
     check(f2[31] === 70 && f2[36] === 33 && f2[45] === 50 && f0[31] === 0 && f0[45] === 0,
           `editor: FX: the tracks' sends read and set (T1 DRIVE ${f2[31]}, T3 DLY ${f2[36]}, T2 TAPE ${f2[45]})`);
     await cl.fxSet(31, 0), await cl.fxSet(36, f0[36]), await cl.fxSet(45, 0);
-    // (rc9) GET only: 9, the working project as it is now (2576 B, as the autosave packs it); 10, the mix's change log
+    // (rc9) GET only: 9, the working project as it is now (2832 B, as the autosave packs it; GL!TCH 3.0: the glitches at the end); 10, the mix's change log
     // (entries made, u32; then 64 of 12 B: ms u32, source (2: the editor), page, field (7: TAPE), track, from, to i16)
-    const wk = await cl.get(9, 2576), lg = await cl.get(10, 4 + 64 * 12), lv = new DataView(lg.buffer, lg.byteOffset);
+    const wk = await cl.get(9, 2832), lg = await cl.get(10, 4 + 64 * 12), lv = new DataView(lg.buffer, lg.byteOffset);
     const n = lv.getUint32(0, true), ents = [];
     for (let i = 0; i < Math.min(n, 64); i++) {
       const o = 4 + 12 * i;
       ents.push([lg[o + 4], lg[o + 6], lg[o + 7], lv.getInt16(o + 8, true), lv.getInt16(o + 10, true)]);
     }
     const tp = ents.filter(e => e[0] === 2 && e[1] === 7 && e[2] === 1).map(e => `${e[3]}>${e[4]}`).join(" ");
-    check(wk.length === 2576 && wk[38] === 100 && (wk[52 + 32] >> 3) === 0 && tp === "0>50 50>0",
-          `editor: the working project read (2576 B; T1 LEVEL ${wk[38]}), the change log (T2's TAPE by the editor: ${tp})`);
+    check(wk.length === 2832 && wk[38] === 100 && (wk[52 + 32] >> 3) === 0 && tp === "0>50 50>0",
+          `editor: the working project read (2832 B; T1 LEVEL ${wk[38]}), the change log (T2's TAPE by the editor: ${tp})`);
   }
   const fr = 48000, n = 38400, wav = new Uint8Array(44 + n * 4), dv = new DataView(wav.buffer);   // 0.8 s, 16 bit stereo
   [..."RIFF"].forEach((c, i) => { wav[i] = c.charCodeAt(0); }), dv.setUint32(4, 36 + n * 4, true);
@@ -382,7 +382,7 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
   }
   {                                                          // (the SOUND EDITOR's GR!MM 2.0 controls, live, then STORE IN SLOT)
     const C = V2_SOUND_CONTROLS, live = async (t, sound) => { await cl.trackSet(t, buildRecord(sound)); return parseSound((await cl.track(t)).rec, meta); };
-    check(C.vtype.join() === "VOICE TYPE,0,3,0" && VOICE_TYPES.join() === "SOLO,GREGORIAN,NUNS,CATHEDRAL" &&
+    check(C.vtype.join() === "VOICE TYPE,0,3,0" && VOICE_TYPES.join() === "SOLO,ANDROID,GHOST,MEGACITY" &&
           C.glide.join() === "GLIDE,0,127,0" && C.line2.map((c) => c.join(":")).join() === "WAVE:0:8:0,DCW:0:127:0,RING:0:1:0,NOISE:0:1:0" &&
           C.env.map((c) => c.join(":")).join() === "DCW:0:127:0,D DEC:0:127:0,PITCH:-64:63:0,P DEC:0:127:0" &&
           LINE2_WAVES.join() === "SAME,SAW,SQR,PLS,DSIN,SPLS,RSAW,RTRI,RTRP",
@@ -587,7 +587,7 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
 
 // CLICK (GR!MM 3.0, the metronome): SEQ held + F#3 on the virtual FM-1 (the firmware's own code): the setting, the key's light, the click in the sound
 {
-  const vf = await VirtualFM1.create(readFileSync("web/dist/grimm.wasm")), cl = new Client(vf);   // (a fresh one: the patterns empty, as at power-on)
+  const vf = await VirtualFM1.create(readFileSync("web/dist/glitch.wasm")), cl = new Client(vf);   // (a fresh one: the patterns empty, as at power-on)
   vf.warmUp();
   const info = await cl.info();
   const peak = (ms, each) => {
@@ -642,7 +642,7 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
 
 // the LEVELS page (GR!MM 3.0, HOME's 4th): on the virtual FM-1 (the firmware's own code), through the project (object 9): each knob its own track's LEVEL
 {
-  const vf = await VirtualFM1.create(readFileSync("web/dist/grimm.wasm")), cl = new Client(vf);
+  const vf = await VirtualFM1.create(readFileSync("web/dist/glitch.wasm")), cl = new Client(vf);
   vf.warmUp();
   const lv = async () => { const w = await cl.get(OBJ.WORK, SEQ.WORK_LEN); return [0, 1, 2, 3].map((t) => w[t * 52 + 38]); };   // (a track: LEVEL at byte 38)
   const tapHome = () => { vf.ex.web_buttons(1 << 8), vf.step(60), vf.ex.web_buttons(0), vf.step(60); };
@@ -768,15 +768,15 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
 // the editor page's texts and looks (web/editor.html, editor.js, LICENSING.md): naming, credits, BACKUP, names whole, the hub's look
 {
   const html = readFileSync("web/editor.html", "utf8"), js = readFileSync("web/editor.js", "utf8"), lic = readFileSync("LICENSING.md", "utf8");
-  const vf = await VirtualFM1.create(readFileSync("web/dist/grimm.wasm")), meta = vf.meta(), info = await new Client(vf).info();
+  const vf = await VirtualFM1.create(readFileSync("web/dist/glitch.wasm")), meta = vf.meta(), info = await new Client(vf).info();
   mkdirSync("build/web", { recursive: true });                // (the page's script parses: it is a module, so a copy as .mjs)
   writeFileSync("build/web/editor_check.mjs", js);
   let syntax = "";
   try { execFileSync(process.execPath, ["--check", "build/web/editor_check.mjs"], { stdio: "pipe" }); } catch (e) { syntax = String(e.stderr).split("\n").slice(0, 4).join(" "); }
   check(!syntax, "editor page: web/editor.js parses" + (syntax ? ` (${syntax})` : ""));
   check(!/demo/i.test(html) && !/demo/i.test(js), 'editor page: the word "demo" is nowhere (page, script)');
-  check(/<a class="lnk px" href="index\.html">WEB EMULATOR<\/a>/.test(html) && />Try the GR!MM web emulator<\/a><\/b>/.test(html),
-        'editor page: the header link says WEB EMULATOR (to index.html), the footer "Try the GR!MM web emulator"');
+  check(/<a class="lnk px" href="index\.html">WEB EMULATOR<\/a>/.test(html) && />Try the GL!TCH web emulator<\/a><\/b>/.test(html),
+        'editor page: the header link says WEB EMULATOR (to index.html), the footer "Try the GL!TCH web emulator"');
   const bk = html.slice(html.indexOf('id="s-backup"'), html.indexOf("</section>", html.indexOf('id="s-backup"')));
   check(/four sample slots/.test(bk) && !/Samples are not in it/i.test(html) && !/keep their WAV files/.test(bk) && !/cannot send its samples/.test(html),
         'editor page: BACKUP says it holds the four samples; the old "keep their WAV files" is gone');
@@ -785,29 +785,29 @@ check(saved === null, `settings: ${saved ? `saved at ${saved.ms} ms` : "not save
         ["Press Start 2P", "Terminus", "CC0 1.0", "Emscripten", "Dinghy", "Felucca", "SLOOP"].every((c) => html.includes(c)),
         "editor page and LICENSING.md: the VocalSet credit (CC BY 4.0, its link) added, the old credits still there");
   check(info.firmware === "3.0-dev" && meta.version === "3.0-dev" && info.factory === 44 && meta.factory.length === 44 && /EDITOR 3\.0/.test(html) && !/EDITOR 2\.0/.test(html) &&
-        /"FIRMWARE", "GR!MM " \+ i\.firmware/.test(js) && /\["FACTORY SOUNDS", i\.factory\]/.test(js),
-        `editor page: CONNECT shows GR!MM ${info.firmware} and ${info.factory} factory sounds; the header EDITOR 3.0`);
-  const names = meta.factory.map((x) => x.name), choirs = ["GREGORIAN", "PLAINCHANT", "CATHEDRAL CHOIR", "NUNS"];
+        /"FIRMWARE", "GL!TCH " \+ i\.firmware/.test(js) && /\["FACTORY SOUNDS", i\.factory\]/.test(js),
+        `editor page: CONNECT shows GL!TCH ${info.firmware} and ${info.factory} factory sounds; the header EDITOR 3.0`);
+  const names = meta.factory.map((x) => x.name), choirs = ["ANDROID", "GHOST LINE", "MEGACITY CHOIR", "CHOIR GHOST"];   // (GL!TCH's four choirs)
   const srcs = meta.factory.map((x) => meta.engines[parseSound(Uint8Array.from(x.rec), meta).eng].name);
   check(names.length === 44 && new Set(names).size === 44 && choirs.every((c) => names.some((n) => n.toUpperCase() === c)) &&
         names.some((n) => n.length > 12) && srcs.every(Boolean) && /slotBox\(f, slotLabel/.test(js) && /el\("small", \{ cls: "src" \}/.test(js) &&
         !/\.slot\s*\{[^}]*(text-overflow|white-space:\s*nowrap)/.test(html) && /\.slot \.src \{ display: block/.test(html),
         `editor page: all 44 factory sounds by their full names (longest: ${names.reduce((a, n) => (n.length > a.length ? n : a), "")}), the source a tag on a second line, nothing cut`);
-  check(/id="smp-norm" checked> NORMALISE/.test(html) && /\$\("smp-norm"\)\.checked/.test(js) && /GR!MM 2\.0's encoder no longer clicks/.test(html),
+  check(/id="smp-norm" checked> NORMALISE/.test(html) && /\$\("smp-norm"\)\.checked/.test(js) && /GL!TCH 2\.0's encoder no longer clicks/.test(html),
         "editor page: SAMPLES has the NORMALISE switch (on by default), its help text for V2.0");
-  check(/p\.note, footer\.note \{ color: var\(--n\)/.test(html) && /--n: #8f887b/.test(html) && /--m: #5e5b54/.test(html) &&
-        /class="tag px" href="hub\.html"/.test(html) && /<div class="drip" role="presentation">/.test(html) &&
-        /outline: 3px solid var\(--f\)/.test(html) && /--f: #ff6a3d/.test(html) && /<a href="#editor" data-s="editor">/.test(html) &&
+  check(/p\.note, footer\.note \{ color: var\(--n\)/.test(html) && /--n: #5fa9a4/.test(html) && /--m: #3e8a8c/.test(html) &&
+        /class="tag px" href="\.\.\/index\.html"/.test(html) && /<div class="drip" role="presentation">/.test(html) &&
+        /outline: 3px solid var\(--f\)/.test(html) && /--f: #e6e08a/.test(html) && /<a href="#editor" data-s="editor">/.test(html) &&
         /@media \(max-width: 599px\)[^]*nav \{[^}]*flex-direction: row; overflow-x: auto/.test(html),
-        "editor page: help text #8f887b, the GR!MM tag to hub.html, the drip, 3px #ff6a3d focus, the menu one scrolling row under 600 px");
+        "editor page: help text #5fa9a4, the GL!TCH tag to the hub, the drip, 3px #e6e08a focus, the menu one scrolling row under 600 px");
   check(/<a href="#sequencer" data-s="sequencer">SEQUENCER<\/a>/.test(html) && ["sq-slot", "sq-import", "sq-now", "sq-send", "sq-preview", "sq-stop", "sq-save", "sq-load", "sq-clear", "sq-grid", "sq-step", "sq-trk"].every((i) => html.includes(`id="${i}"`)) &&
         /repeat\(8, minmax\(0, 1fr\)\)/.test(html) && /@media \(min-width: 900px\) \{ \.sqgrid/.test(html) && /canWrite\(OBJ\.SLOT \+ k, next/.test(js) &&
         /grimm-slot-\$\{L\}-backup/.test(js) && /slotWithPatterns\(cur, sq\.pats\)/.test(js) && /type: "reply"/.test(readFileSync("web/worklet.js", "utf8")),
         "editor page: the SEQUENCER section (grid 8 wide on a phone, 16 on a computer; IMPORT, SEND with a probe and a backup first, PREVIEW, files)");
-  check(/From GR!MM 3\.0 DRIVE is a send effect, like GRAIN, DELAY and SPACE/.test(html) && /AMOUNT 0 or MIX 0 =\s+no drive heard anywhere, whatever the sends/.test(html) &&
-        /On GR!MM 2\.x the DRIVE page drives the whole mix/.test(html) && /page === "DRIVE"/.test(js) && /HEARD THROUGH THE TRACKS' DRIVE SENDS/.test(js) &&
-        /GR!MM 2\.X: DRIVES THE WHOLE MIX/.test(js),
-        "editor page: the FX note and the DRIVE group say it is a send effect from GR!MM 3.0 (AMOUNT 0 or MIX 0: none heard), and what 2.x does");
+  check(/From GL!TCH 3\.0 DRIVE is a send effect, like GRAIN, DELAY and SPACE/.test(html) && /AMOUNT 0 or MIX 0 =\s+no drive heard anywhere, whatever the sends/.test(html) &&
+        /On GL!TCH 2\.x the DRIVE page drives the whole mix/.test(html) && /page === "DRIVE"/.test(js) && /HEARD THROUGH THE TRACKS' DRIVE SENDS/.test(js) &&
+        /GL!TCH 2\.X: DRIVES THE WHOLE MIX/.test(js),
+        "editor page: the FX note and the DRIVE group say it is a send effect from GL!TCH 3.0 (AMOUNT 0 or MIX 0: none heard), and what 2.x does");
   check(["sq-song", "sq-song-blocks", "sq-song-mode", "sq-song-read", "sq-song-send", "sq-song-need", "sq-song-st"].every((i) => html.includes(`id="${i}"`)) &&
         html.indexOf('id="sq-song"') > html.indexOf('id="sq-grid"') && html.indexOf('id="sq-song"') < html.indexOf('id="s-samples"') &&
         /NEEDS GR!MM 3\.0<\/span>/.test(html) && /<option value="0">OFF<\/option><option value="1">SONG<\/option><option value="2">LOOP<\/option>/.test(html) &&

@@ -1,6 +1,6 @@
 # Plan: GL!TCH 3.0 — the glitch lane
 
-Status: **Phase 1 built** (branch `grimm-3.0`, 2026-11-30); Phases 2–4 not started. Written 2026-11-30 after the FM-1 Firmware Hub feedback on 2.0.2:
+Status: **Phases 1 and 2 built** (on `main`; Phase 1 2026-11-30, Phase 2 2026-12-03); Phases 3–4 not started. Written 2026-11-30 after the FM-1 Firmware Hub feedback on 2.0.2:
 *"It is just Grimm with some slight changes, Grimm is better."*
 
 ## Why
@@ -90,6 +90,30 @@ Building 3.0 on 2.0.2 would leave GL!TCH a version behind for good. The plan reb
   ([TEST-RESULTS-3.0-beta.md](TEST-RESULTS-3.0-beta.md)).
 - **Not yet:** the manual, hub texts and README updated for 3.0.
 - **For Phase 2:** the image is 570,540 of 581,564 B of flash: about 11 KB left for the lane's code.
+
+## Phase 2, as built
+
+- **A step's byte** (`seq.c` `seq_step_t.gl`, the step 11 bytes in RAM): bits 0–3 the glitch, 4–7 its chance
+  ((n + 1) / 16: 15 always, 0 one in sixteen). The AMOUNT knob of the first sketch is left out: each glitch has one
+  setting, chosen to be heard within a step (one byte a step, and the slots' sectors have room for no more).
+- **Firing** (`seq_glitch`): when a step starts (after its swing), past its chance, whether its note plays or not; for
+  the step's LENGTH; the later one wins; a muted track, one a solo leaves out, or one that GENERATEs fires none; STOP
+  ends it. A hand on PERFORM's STUTTER, REVERSE or TAPE STOP wins over the lane's.
+- **The sound** (`perform.c`): STUT 16, STUT 32 (a 1/32 loop), REVERSE, TAPE STOP (a faster stop, ~0.3 s), DROP (the
+  low-pass closing in ~65 ms) through PERFORM's own tricks; THROW through the mix's sends (`grimm.c PF_NOW`); CRUSH
+  (held at ~7.35 kHz, the low bits cut) and CHOP (gated in 1/32s on the tempo) new, with no buffer, in and out without
+  a click.
+- **Saved:** the working project's save version 9 ends with the four lanes (256 B; older versions load with none); a
+  slot's lanes sit after the slots' FM patches in the slots' stream (a stream saved before: zeros there, none), apart
+  from the slot objects the editor exchanges (their size kept). COPY / PASTE carry them.
+- **Editor protocol:** object 9 (the working project) is 2832 B, the lanes at 2576–2831 (`docs/EDITOR_PROTOCOL.md`).
+  The editor's settings check accepts the settings' mark (bit 7).
+- **Tests:** `tests/glitch_test.py` (each glitch heard on its step and only then, in range; the chance; mute, STOP;
+  saves, a project from before, slots, COPY / PASTE) and the suite: 825 host checks; `web/test_web.mjs` against them.
+- **Cost:** flash 573,188 of 581,564 B (+2,648; 8,376 left); RAM `.data + .bss` 90,536 of 98,304 B (+1,632); the pool
+  +256. CPU not measured on the unit: the lane adds a check a step, and while a glitch sounds the work of the PERFORM
+  trick it uses (CRUSH and CHOP: a few operations a sample).
+- **Not yet:** a way to set a glitch on the unit (Phase 3: the GLITCH page); until then only the host's `GRIMM_GL`.
 
 ## Phases (each one approved before it starts)
 

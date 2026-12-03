@@ -10,7 +10,7 @@ faded out over one block, held at zeros (both DMA halves) and faded in over one 
   - a tail that never ends: saved 60 s after the hands rest, with the fade (two blocks of zeros before the erase, the fade in after)
   - the fade's shape in the output (the WAV): a ramp down over one block ending at 0, zeros, a ramp up over one block, no step against the signal, nothing stale
   - a SOUNDS save with a tail waits for the same gate; the header's "SAVES WHEN SILENT" and "SAVING" never stay
-  - the saves reload byte for byte (a project filled with everything, saved, loaded again), the pages that are all 0xFF are skipped (a 2.6 KB project: 11 of 16 pages)
+  - the saves reload byte for byte (a project filled with everything, saved, loaded again), the pages that are all 0xFF are skipped (a 2.8 KB project: 12 of 16 pages)
     python3 tests/savequiet_test.py [build/host/grimm]"""
 import array
 import os
@@ -77,7 +77,8 @@ te = r["erase"][0][0] if r["erase"] else 0
 ll = last_loud(r, 10000)
 check("a tail above -60 dBFS waits: the output is loud at 6 s (the hands rest from 4 s), the autosave comes after, the output quiet 1 s before it (not before 1000 ms of quiet)",
       r["svq"][6000][0] < 1000 and te > 6000 and te - ll >= 1000 and te - ll <= 1700, (te, ll, r["svq"][6000]))
-check("the autosave in silence has no fade (no window faded), and programs 11 pages of its sector, 5 left out (all 0xFF)", not r["win"] and r["svq"][10000][3:] == (0, 11, 5), (r["win"], r["svq"][10000]))
+WP = -(-(12 + 2832 + 4) // 256)                 # (GL!TCH 3.0: the working project's pages: its header, 2832 B with the glitches, its CRC: 12)
+check(f"the autosave in silence has no fade (no window faded), and programs {WP} pages of its sector, {16 - WP} left out (all 0xFF)", not r["win"] and r["svq"][10000][3:] == (0, WP, 16 - WP), (r["win"], r["svq"][10000]))
 
 # ---- silence: no tail (the default effects): the autosave 1 s after the last sound at the earliest, the hands at rest 2.5 s
 ev = [(400, "page 4"), (410, "enc 2 1"), (1000, "keys 0x80"), (1500, "keys 0")]

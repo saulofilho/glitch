@@ -31,6 +31,10 @@ static int32_t pf_half, pf_y;                   /* audio: the history's even fra
 static int32_t pf_lc = 127 << 8, pf_hc;         /* audio: FILTER DOWN's, UP's cutoff (tsvf's 0..127 << 8) */
 static int32_t pf_lw, pf_hw;                    /* audio: their wet shares (Q15) */
 static int32_t pf_st[2][4];                     /* audio: the filters' states (L, R: low-pass 2, high-pass 2) */
+static int32_t pf_dec = 3;                      /* audio: TAPE's slowing a sample (Q16): a hand's ~1 s; (GL!TCH) the lane's ~0.3 s */
+/* (GL!TCH 3.0) the glitch lane's own: CRUSH (the output held at ~7.35 kHz, its low bits cut) and CHOP (gated in 1/32s, on the tempo) */
+static int32_t gl_cw, gl_cg = 32767, gl_hl, gl_hr;   /* audio: CRUSH's wet share, CHOP's gain (Q15); CRUSH's held pair */
+static uint32_t gl_hn, gl_ph;                   /* audio: CRUSH's frames to its next hold; CHOP's place in its 1/32 */
 
 static int32_t pf_at(uint32_t i, uint32_t f)    /* history sample i (+ f / 65536), between the two */
 {
@@ -41,11 +45,24 @@ static uint32_t pf_beat(void)                   /* a beat (history samples): the
 {
     return ck_ext && ck_bpm10 ? 13230000u / ck_bpm10 : 1323000u / (uint32_t)clamp(seq_bpm, 20, 300);
 }
+static uint32_t gl_lane(void)                   /* (GL!TCH 3.0) the lane's glitch as PERFORM's keys (PF_ bits); a hand on a reader's trick
+                                                 * (STUTTER, REVERSE, TAPE STOP) wins over the lane's. THROW: in the mix (grimm.c PF_NOW) */
+{
+    uint32_t b, rd = 1u << PF_STUT | 1u << PF_BACK | 1u << PF_TAPE;
+    switch (gl_type) {
+    case GL_STUT16: case GL_STUT32: b = 1u << PF_STUT; break;
+    case GL_REV: b = 1u << PF_BACK; break;
+    case GL_TAPE: b = 1u << PF_TAPE; break;
+    case GL_DROP: b = 1u << PF_FDOWN; break;
+    default: b = 0; break;
+    }
+    return pf_held & rd ? b & ~rd : b;
+}
 static void pf_begin(uint32_t r)                /* audio: the reader starts trick r (its loop from the history now) */
 {
     pf_cur = r, pf_rf = 0;
     if (r == PR_STUT) {                         /* the last 1/16, forward */
-        pf_ll = pf_beat() / 4u;
+        pf_ll = pf_beat() / (gl_type == GL_STUT32 && !(pf_held >> PF_STUT & 1u) ? 8u : 4u);   /* (GL!TCH: STUT 32, a 1/32) */
         pf_ll = pf_ll > PF_LEN - 2u * PF_EDGE ? PF_LEN - 2u * PF_EDGE : pf_ll;
         pf_ls = pf_wc - pf_ll, pf_rp = pf_ls;
     } else if (r == PR_BACK) {                  /* the last beat, backwards */
@@ -54,6 +71,7 @@ static void pf_begin(uint32_t r)                /* audio: the reader starts tric
         pf_ls = pf_wc - 1u, pf_rp = pf_ls;
     } else if (r == PR_TAPE) {                  /* from now, slowing */
         pf_rp = pf_wc - 2u, pf_v = 65536, pf_tg = 32767, pf_ts = TS_STOP;
+        pf_dec = pf_held >> PF_TAPE & 1u ? 3 : 10;   /* (GL!TCH: the lane's stop within a step) */
     }
 }
 static int32_t pf_read(void)                    /* audio: the reader's sample, a history sample on (half a frame:
@@ -76,7 +94,7 @@ static int32_t pf_read(void)                    /* audio: the reader's sample, a
         y = pf_at(pf_rp, pf_rf);
         pf_rf += (uint32_t)pf_v;
         pf_rp += pf_rf >> 16, pf_rf &= 0xFFFFu;
-        if (pf_ts == TS_STOP) pf_v = pf_v > 3 ? pf_v - 3 : 0;   /* (1 to 0 over ~1 s: 65536 / 22050) */
+        if (pf_ts == TS_STOP) pf_v = pf_v > pf_dec ? pf_v - pf_dec : 0;   /* (1 to 0 over ~1 s: 65536 / 22050) */
         else if (pf_ts == TS_UP && (pf_v += (int32_t)pf_dt) >= 65536) pf_v = 65536, pf_ts = TS_RUN;
         e = pf_v < 16384 ? pf_v * 2 : 32767;
         if (pf_ts == TS_DIP) {                  /* let go: out, the jump (back to where a rise from this speed ends
@@ -108,9 +126,32 @@ static int32_t pf_hp(const tsvf_t *c, int32_t k, int32_t in, int32_t *ic1, int32
     return in - ((k * v1) >> 12) - v2;
 }
 
+static void gl_post(int32_t *out, uint32_t n)   /* (GL!TCH 3.0) CRUSH and CHOP on the output (n stereo frames, Q15), in and out without a click */
+{
+    uint32_t i, per = pf_beat() / 4u;           /* (a 1/32 at 44.1 kHz: a beat of 22.05 kHz samples x 2 / 8) */
+    int32_t cw = gl_type == GL_CRUSH ? 32767 : 0, tg;
+    if (!cw && !gl_cw && gl_type != GL_CHOP && gl_cg >= 32767) { gl_ph = 0; return; }
+    for (i = 0; i < n; i++) {
+        int32_t l = out[2u * i], r = out[2u * i + 1u];
+        gl_cw = pf_toward(gl_cw, cw, 150);     /* (~5 ms) */
+        if (gl_cw) {
+            if (!gl_hn) gl_hl = l & ~0x7FF, gl_hr = r & ~0x7FF, gl_hn = 6u;
+            gl_hn--;
+            l += (gl_hl - l) * (gl_cw >> 3) >> 12, r += (gl_hr - r) * (gl_cw >> 3) >> 12;
+        }
+        if (gl_type == GL_CHOP) {
+            tg = gl_ph < per / 2u ? 32767 : 0;
+            if (++gl_ph >= per) gl_ph = 0;
+        } else
+            tg = 32767, gl_ph = 0;
+        gl_cg = pf_toward(gl_cg, tg, 400);     /* (~2 ms edges) */
+        if (gl_cg < 32767) l = l * (gl_cg >> 3) >> 12, r = r * (gl_cg >> 3) >> 12;
+        out[2u * i] = l, out[2u * i + 1u] = r;
+    }
+}
 static void perform_run(int32_t *out, uint32_t n)   /* the tricks on the output (n stereo frames, Q15) */
 {
-    uint32_t h = pf_held, i, c;
+    uint32_t h = pf_held | gl_lane(), i, c, fd = pf_held >> PF_FDOWN & 1u ? 82u : 2400u;   /* (GL!TCH: the lane's DROP closes in ~65 ms, within a step) */
     int32_t y;
     tsvf_t lc, hc;
     if (pf_cur == PR_TAPE && !(h >> PF_TAPE & 1u) && pf_ts == TS_STOP) pf_ts = TS_DIP;   /* (TAPE let go: back up; */
@@ -143,8 +184,9 @@ static void perform_run(int32_t *out, uint32_t n)   /* the tricks on the output 
         out[2u * i] = l + ((y - l) * (pf_m >> 3) >> 12);
         out[2u * i + 1u] = r + ((y - r) * (pf_m >> 3) >> 12);
     }
+    gl_post(out, n);                            /* (GL!TCH 3.0: CRUSH, CHOP) */
     /* FILTER DOWN (low-pass), UP (high-pass): the cutoff moves a block at a time; wet in and out ~5 ms */
-    pf_lc = h >> PF_FDOWN & 1u ? (pf_lc > (20 << 8) + 82 ? pf_lc - 82 : 20 << 8) :      /* (~2 s down, */
+    pf_lc = h >> PF_FDOWN & 1u ? (pf_lc > (20 << 8) + (int32_t)fd ? pf_lc - (int32_t)fd : 20 << 8) :      /* (~2 s down, */
             (pf_lc < (127 << 8) - 330 ? pf_lc + 330 : 127 << 8);                         /* ~0.5 s back) */
     pf_hc = h >> PF_FUP & 1u ? (pf_hc < (96 << 8) - 63 ? pf_hc + 63 : 96 << 8) : (pf_hc > 250 ? pf_hc - 250 : 0);
     if (pf_lc >= (127 << 8) && !pf_lw && pf_hc <= 0 && !pf_hw) {   /* (both open, dry: nothing to do) */
@@ -172,7 +214,7 @@ static void perform_render(int32_t *out, uint32_t n, uint32_t pb)   /* audio: th
 {
     uint32_t i;
     int32_t h = pb ? 1 << (pb - 1u) : 0;
-    if (!pf_held && pf_cur == PR_NONE && !pf_m && pf_lc >= (127 << 8) && pf_hc <= 0 && !pf_lw && !pf_hw) {
+    if (!pf_held && !gl_type && !gl_cw && gl_cg >= 32767 && pf_cur == PR_NONE && !pf_m && pf_lc >= (127 << 8) && pf_hc <= 0 && !pf_lw && !pf_hw) {
         for (i = 0; i < n; i++) {
             int32_t s = (((out[2u * i] + h) >> pb) + ((out[2u * i + 1u] + h) >> pb)) >> 1;
             if (i & 1u) {
@@ -192,7 +234,7 @@ static void perform_render(int32_t *out, uint32_t n, uint32_t pb)   /* audio: th
 }
 static int perform_idle(void)                   /* nothing held, nothing on (the stress test's checks) */
 {
-    return !pf_held && pf_cur == PR_NONE && !pf_m && pf_lc >= (127 << 8) && pf_hc <= 0 && !pf_lw && !pf_hw;
+    return !pf_held && !gl_type && !gl_cw && gl_cg >= 32767 && pf_cur == PR_NONE && !pf_m && pf_lc >= (127 << 8) && pf_hc <= 0 && !pf_lw && !pf_hw;
 }
 static int32_t perform_semis(void)              /* TAPE's pitch in semitones (the PERFORM screen; -99: stopped) */
 {

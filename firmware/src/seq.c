@@ -23,8 +23,9 @@ typedef struct {                                /* (bytes: each value fits one; 
     volatile uint8_t chord;                     /* a chord step: 0x80 | VOICING << 4 | CHORD TYPE (recorded in chord
                                                  * mode: its chord, chord mode on or not); 0: a note */
     volatile uint8_t lmask, lv[4];              /* its locks: which of the source's four (bits), their values */
+    volatile uint8_t gl;                        /* (GL!TCH 3.0) its glitch: bits 0..3 GL_, 4..7 its chance (grimm.c) */
 } seq_step_t;
-_Static_assert(sizeof(seq_step_t) == 10u, "a step: 10 bytes");
+_Static_assert(sizeof(seq_step_t) == 11u, "a step: 11 bytes");
 typedef struct { seq_step_t st[SEQ_N]; } seq_pat_t;
 typedef struct {
     volatile int32_t steps, div, swing, mode;   /* PATTERN SETTINGS: 1..64, SEQ_DIV_T's, 0..127, SEQ_ */
@@ -101,7 +102,7 @@ static void seq_clear(void)                     /* main loop: the four sequences
         for (p = 0; p < SEQ_NPAT; p++)
             for (i = 0; i < SEQ_N; i++) {
                 seq_step_t *s = &seq[t].pat[p].st[i];
-                s->note = 0, s->chance = 100, s->ratchet = 1, s->len = 1;
+                s->note = 0, s->chance = 100, s->ratchet = 1, s->len = 1, s->gl = 0;
                 s->chord = 0, s->lmask = 0, s->lv[0] = s->lv[1] = s->lv[2] = s->lv[3] = 0;
             }
     }
@@ -159,6 +160,19 @@ static void seq_fire(uint32_t t)
     seq_note(t, note, r > 1u ? gate : last, (uint32_t)s->chord);
     S->r_left = r - 1u, S->r_note = note, S->r_next = sub, S->r_sub = sub, S->r_gate = gate, S->r_last = last;
     S->r_chord = (uint32_t)s->chord;
+}
+/* (GL!TCH 3.0) audio: the step playing starts: its glitch, past its own chance, sounds on the whole output for the step's LENGTH
+ * (the later one wins). A muted track, or one a solo leaves out, fires none; nor one that GENERATEs (its pattern unheard) */
+static void seq_glitch(uint32_t t)
+{
+    const seq_trk_t *S = &seq[t];
+    const seq_step_t *s = &S->pat[clamp(S->cur, 0, SEQ_NPAT - 1)].st[S->pos];
+    uint32_t g = s->gl, ty = g & 15u;
+    if (!ty || ty >= NGL || (gen_on >> t & 1u) || (trk_mute >> t & 1u) || (trk_solo && !(trk_solo >> t & 1u))) return;
+    if (seq_rnd() % 16u > (g >> 4)) return;    /* (chance 15: always; 0: one in sixteen) */
+    gl_type = ty;
+    gl_left = (uint32_t)clamp(s->len, 1, (int32_t)SEQ_N) * SEQ_DIV_T[clamp(S->div, 0, 7)];
+    gl_fires++;
 }
 static void seq_next(seq_trk_t *S)              /* audio: the next step, by PLAY MODE */
 {
@@ -221,6 +235,7 @@ static void seq_track_tick(uint32_t t)          /* audio: a tick of track t */
     }
     if (S->t == sw && !(gen_on >> t & 1u))      /* (V2: GENERATE on: the step not played, its place kept) */
         seq_fire(t);
+    if (S->t == sw) seq_glitch(t);              /* (GL!TCH 3.0: its glitch, whether its note plays or not) */
     if (++S->t >= stl) {
         S->t = 0;
         seq_next(S);
@@ -292,6 +307,7 @@ static void seq_stop(void)                      /* audio (NQ_STOP): all four sto
     sj_src = 0;
     if (seq_on && ck_mode == CK_OUT) ck_out(0xFCu, (uint32_t)CTL << 16);   /* (STOP out) */
     seq_on = 0;
+    gl_type = GL_NONE, gl_left = 0;             /* (GL!TCH 3.0: no glitch left sounding) */
     song_stop();                                /* (song record: its last step written, then END) */
     for (t = 0; t < NT; t++) {
         for (i = 0; i < SEQ_NOFF; i++)
@@ -319,6 +335,7 @@ static int seq_tick(void)                       /* audio: a tick while playing (
         seq_jump(s, 1);                         /* (V3.0: no track restarts) */
     }
     seq_ticks++;
+    if (gl_left && !--gl_left) gl_type = GL_NONE;   /* (GL!TCH 3.0: the glitch's step over) */
     for (t = 0; t < NT; t++) {
         seq_track_tick(t);
         arp_tick(t, 1);

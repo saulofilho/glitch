@@ -409,7 +409,7 @@ export function buildRecord(s) {
     r[18] = 0x80 | (s.fm.alg & 31), r[19] = s.fm.fb & 7;
     s.fm.ops.forEach((o, i) => r.set(o, 20 + i * 5));
   }
-  if (s.eng === 3) r[18] = (s.vtype || 0) & 3;               // (GR!MM 2.0: VOICE's TYPE: SOLO, GREGORIAN, NUNS, CATHEDRAL)
+  if (s.eng === 3) r[18] = (s.vtype || 0) & 3;               // (VOICE's TYPE: SOLO, ANDROID, GHOST, MEGACITY: VOICE_TYPES)
   if (s.eng === 6 && s.pd) {                                 // (GR!MM 2.0: PHASE: LINE 2's RING, NOISE, WAVE, DCW)
     r[18] = (s.pd.ring ? 1 : 0) | (s.pd.noise ? 2 : 0);
     r[19] = Math.min(s.pd.wave || 0, 8), r[20] = (s.pd.dcw || 0) & 127;
@@ -714,7 +714,7 @@ export function makeSlot(buf, name, root, norm = true) {      // -> {hdr (480 B)
 // "A sequence"; GR!MM 2.0, no firmware change): a slot holds the four tracks' sounds and mix (bytes 4-211), their sequences
 // (212-1251: 4 x 260), their step locks (1252-2403: 4 x 288) and their FM patches (2404-2531); the working project
 // (object 9, read only) holds the same sequences and locks at 228 and 1268. Only the sequences and locks are ever changed.
-export const SEQ = { N: 64, LEN: 260, LOCK: 288, SLOT_LEN: 2532, WORK_LEN: 2576, SLOT_SEQ: 212, SLOT_LOCK: 1252, SLOT_END: 2404,
+export const SEQ = { N: 64, LEN: 260, LOCK: 288, SLOT_LEN: 2532, WORK_LEN: 2832, WORK_GL: 2576, SLOT_SEQ: 212, SLOT_LOCK: 1252, SLOT_END: 2404,
                      WORK_SEQ: 228, WORK_LOCK: 1268, WORK_TRACKS: 208, WORK_FM: 2440, SLOT_FM: 2404, FM_LEN: 128 };
 export const DIV_NAMES = ["1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T"];
 export const MODE_NAMES = ["FORWARD", "BACKWARD", "PINGPONG", "RANDOM"];
@@ -747,7 +747,7 @@ export function patternsFromSlot(b) {                        // a slot (2532 B) 
   return [0, 1, 2, 3].map((t) => parsePattern(b.subarray(SEQ.SLOT_SEQ + t * SEQ.LEN, SEQ.SLOT_SEQ + (t + 1) * SEQ.LEN),
                                               b.subarray(SEQ.SLOT_LOCK + t * SEQ.LOCK, SEQ.SLOT_LOCK + (t + 1) * SEQ.LOCK)));
 }
-export function patternsFromWork(b) {                        // the working project (object 9, 2576 B) -> four patterns
+export function patternsFromWork(b) {                        // the working project (object 9, 2832 B; GL!TCH 3.0: the glitches from WORK_GL) -> four patterns
   return [0, 1, 2, 3].map((t) => parsePattern(b.subarray(SEQ.WORK_SEQ + t * SEQ.LEN, SEQ.WORK_SEQ + (t + 1) * SEQ.LEN),
                                               b.subarray(SEQ.WORK_LOCK + t * SEQ.LOCK, SEQ.WORK_LOCK + (t + 1) * SEQ.LOCK)));
 }
