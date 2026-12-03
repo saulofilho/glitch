@@ -2,14 +2,16 @@
 
 [![Available on the FM-1 Firmware Hub](https://img.shields.io/badge/FM--1%20Firmware%20Hub-available-2ea44f)](https://thefirmwarehub.com/firmware/glitch/)
 
-**A neon-noir groovebox firmware for the M-VAVE FM-1.** Blade Runner factory sounds, six cyber scales, four tracks and
-seven sources, tape and megacity space — under a glitched sky.
+**A groovebox firmware for the M-VAVE FM-1 where the sequence glitches itself.** GL!TCH is
+[GR!MM](https://github.com/GRiMMBIENT/grimm) 3.0 with one thing of its own: **the glitch lane**. Any step of any track
+can carry a glitch — STUT 16, STUT 32, REVERSE, TAPE STOP, CRUSH, CHOP, THROW, DROP — with a chance of its own, and when
+the step plays the whole output stutters, reverses, crushes or drops out for the step's length, differently every bar.
+Around it: neon-noir names for GR!MM's factory sounds, four scales of its own, and the GLITCH theme, a landscape that tears with the sound.
 
-> **Version 2.0.2, [on the FM-1 Firmware Hub](https://thefirmwarehub.com/firmware/glitch/).** Its own identity (`FM-1_986`) and the newer FM-1s' flash chip. 2.0 was tested on a
-> real FM-1: the release installed from another firmware, left again, and installed back
-> ([the results](docs/TEST-RESULTS-2.0.md), and what they do not cover); 2.0.2 is not yet tested on a unit. Unofficial firmware, not made or endorsed by
-> M-VAVE: install at your own risk.
-> Based on [GR!MM](https://github.com/GRiMMBIENT/grimm) (see [Credits](#credits)).
+> **Version 3.0, in this repository** (the glitch lane; on GR!MM 3.0). The FM-1 Firmware Hub still has
+> [2.0.2](https://thefirmwarehub.com/firmware/glitch/) until 3.0 is released and tested on a unit
+> ([3.0-beta's test](docs/TEST-RESULTS-3.0-beta.md): installed, left, installed back). Unofficial firmware, not made or
+> endorsed by M-VAVE: install at your own risk. Identity `FM-1_986`; the newer FM-1s' flash chip is supported.
 
 **[Install it from the FM-1 Firmware Hub](https://thefirmwarehub.com/firmware/glitch/)** (in the browser, over USB) ·
 **[The GL!TCH hub](https://saulofilho.github.io/glitch/)**: the sources, scales and sounds, and how to install ·
@@ -21,49 +23,32 @@ the [manual](MANUAL.md) for every page and knob.
 
 [![The GL!TCH hub: the glitched landscape, alive, and the name standing on its plain](docs/hub/landing.jpg)](https://saulofilho.github.io/glitch/)
 
-Free and open source (GPL-3.0). Re-imagined from GR!MM's dark-ambient/dungeon-synth aesthetic into cyberpunk, neon
-noir and industrial sci-fi.
+Free and open source (GPL-3.0).
 
 ## On the unit
 
-HOME and the boot screen are a glitched landscape: a sky in mint, teal and lemon bands torn to pink and violet, navy
-hills, a striped plain. Its bands drift and its rows tear sideways the louder it plays. Every screen below is shot
-from the firmware itself (`tools/gen_screens.py`).
+SEQ → GRID → **GLITCH**: the selected step's glitch and its chance; the grid marks steps that have one. Hold **SEQ +
+G4** to SCATTER glitches over a pattern, **SEQ + A4** to clear them. HOME's landscape (THEME GLITCH, the one it starts
+in) tears with the sound, and hard while a glitch sounds. Every screen below is shot from the firmware itself
+(`tools/gen_screens.py`).
 
-| HOME | Boot | MIXER 1 | SEQ |
+| GLITCH page | HOME, a glitch sounding | HOME | SEQ |
 | :---: | :---: | :---: | :---: |
-| ![HOME](docs/screens/home.png) | ![The boot screen](docs/screens/boot.png) | ![MIXER 1](docs/screens/mixer1.png) | ![The sequencer's grid](docs/screens/seq.png) |
+| ![The GLITCH page](docs/screens/glitch.png) | ![HOME torn by a glitch](docs/screens/home-glitch.png) | ![HOME](docs/screens/home.png) | ![The sequencer's grid](docs/screens/seq.png) |
 
-## What's inside
+## What is GR!MM's, what is GL!TCH's
 
-- **Seven sources**: **Cyber-Analog** (VA — dual detuned saw/pulse, sub-osc, resonant lowpass), **Neon-FM**
-  (algorithmic carrier/modulator with metallic feedback), **Cyber Lo-Fi** (SAMPLE — acid rain, telemetry, your own
-  WAV over USB), **Android Choir** (VOICE — 3-band vowel formants), **Grid Wheel** (tonewheel drones), **Metallic
-  Resonator** (PHYS — Karplus-Strong pipe and cable), and **Phase** (phase-distortion plates and glitch leads).
-- **Sixteen scales**: Chromatic, Aeolian, Major, **Cyber Dorian**, Phrygian, Lydian, Mixolydian, Locrian, Harmonic
-  Minor, **Phrygian Dominant**, **Iwato**, **Whole Tone**, **Noir Pentatonic**, Major Pentatonic, **Insen**,
-  **Hirajoshi**. The keys snap to the scale; hold a key for its one-key chord.
-- **Forty-four factory sounds** across nine categories — DRONE, PAD, BELL, ORGAN, KEYS, BASS, TEXTURE, VOICE, OTHER:
-  NEON PAD, RAIN VEIL, ICE HALL, CITY ABYSS, DATA BELL, PIPE GONG, ANDROID GHOST, MEGACITY CHOIR, NOIR ORGAN, CHROME
-  PIANO, CS80 BRASS, GLITCH LEAD, ACID RAIN…
-- **From GR!MM**: 4 tracks, a 64-step sequencer per track with swing, chance and ratchets, song mode, arpeggiator,
-  one-key chords, GENERATE, tape, grain, delay, and megacity space reverb (6 combs + 3 allpass + infinite freeze),
-  MIDI in.
+GL!TCH changes a small part of GR!MM, and says so. Everything not in the right column is GR!MM 3.0's, by GRiMMBIENT
+(and before it Dinghy, Felucca and SLOOP).
 
-## Architecture: GR!MM → GL!TCH
-
-| Feature | GR!MM (Original) | GL!TCH (Cyberpunk Edition) |
+| | GR!MM 3.0 | GL!TCH 3.0 adds or changes |
 | :--- | :--- | :--- |
-| **Aesthetic** | Dark Ambient, Dungeon Synth, Deathdream | Neon Noir, Cyberdeck, Blade Runner, Darksynth |
-| **Tracks** | 4 independent tracks | 4 independent tracks (Sub/Bass, Lead, Choir/Pad, Glitch) |
-| **Analog Engine** | Organ & Low-fi Saw Drones | **Cyber-Analog:** Dual detuned saw/pulse with sub-osc & resonant lowpass |
-| **FM Engine** | 6-Operator FM Bells & Metals | **Neon-FM:** Algorithmic carrier/modulator with decay envelope & metallic feedback |
-| **Physical Model** | String / Primitive Acoustic Pipe | **Metallic Resonator:** Karplus-Strong industrial pipe & cyber-cable resonator |
-| **Vocal Engine** | Gregorian Chants & Murmurs | **Android Choir:** 3-band vowel formant filters ([A], [O], [U], [I]) with vocal vibrato |
-| **Sampler / Lo-Fi** | Recorded Choirs & Cassette Noise | **Cyber Lo-Fi:** Neo-Tokyo acid rain, telemetry bursts, and custom WAV over USB |
-| **Space Reverb** | Infinite cavern reverb | **Megacity Space Reverb:** 6 comb filters + 3 allpass diffusers + infinite freeze toggle |
-| **Sequencer** | 64 steps, self-playing modes | **64 steps, ratchets (1×–4×), probability, swing, and a generative engine** |
-| **Scales** | Phrygian, Dorian, Harmonic Minor | **Insen, Hirajoshi, Phrygian Dominant, Cyber Dorian, Iwato, Whole Tone** |
+| **Sequencer** | 4 tracks × 64 steps: NOTE, CHANCE, RATCHET, LENGTH, chords, step locks, swing, play modes, song mode, the tools (CLEAR … MUTATE), CLICK | **The glitch lane:** a glitch and its chance on any step (8 glitches, on the whole output for the step's length); the GLITCH page; SCATTER and UNGLITCH; saved with projects and slots, carried by COPY / PASTE |
+| **Sound** | 7 sources (VA, FM, SAMPLE, VOICE, WHEEL, PHYS, PHASE), the effects (TAPE, GRAIN, DELAY, SPACE, MASTER, DRIVE), PERFORM's tricks, GENERATE | CRUSH and CHOP (new, for the lane); the others reuse PERFORM's tricks |
+| **Screens** | Themes EYE, BRUTAL, MINIMAL | Theme **GLITCH** (the default): the landscape on HOME and at start-up, torn by the sound and by the lane |
+| **Factory bank** | 44 dark-ambient sounds | The same 44 sounds, the same settings, with neon-noir names (NEON PAD, DATA BELL, ACID RAIN …); the choir TYPEs renamed ANDROID, GHOST, MEGACITY |
+| **Scales** | 16 | IWATO, WHOLE TONE, INSEN, HIRAJOSHI in place of HUNGARIAN MINOR and DOUBLE HARMONIC |
+| **Editor** | Sounds, samples, patterns, song, backup | Each step's glitch; slots' glitches (protocol objects 12–15) in IMPORT, SEND, PREVIEW and BACKUP |
 
 ## Try it in the browser
 
@@ -86,7 +71,7 @@ To rebuild everything that is made from the firmware (the WebAssembly, the host 
 computer with Docker:
 
 ```bash
-tools/docker_refresh.sh 2.0.2
+tools/docker_refresh.sh 3.0
 ```
 
 Or by hand, with Emscripten: `web/build_web.sh` (-> `web/dist/`), then `python3 tools/gen_hub.py`.
@@ -100,27 +85,16 @@ FM-1 over USB and install from the page. From the source:
 
 ```bash
 tools/get_toolchain.sh                             # the JieLi toolchain (once; the AC79 SDK too: docs/BUILDING.md)
-./build.sh --release 2.0.2                           # -> build/glitch-2.0.2.fwsc
-python3 tools/fm1_install.py build/glitch-2.0.2.fwsc # flash a connected FM-1 over USB
+./build.sh --release 3.0                             # -> build/glitch-3.0.fwsc
+python3 tools/fm1_install.py build/glitch-3.0.fwsc   # flash a connected FM-1 over USB
 ```
 
 ## Tested on the unit
 
-On 2026-11-15 the v2.0 release (`glitch-2.0.fwsc`, its checksum matching the release's `SHA256SUMS`) went through this
-on a real FM-1, over USB, each step confirmed by the identity the unit answers:
-
-1. installed from another firmware (COQUÍ, `FM-1_923`) → the unit answers `FM-1_966`;
-2. left again: COQUÍ 1.1.1 installed over it → `FM-1_923`;
-3. installed back → `FM-1_966`.
-
-```bash
-python3 tools/fm1_install.py --info                    # what the connected FM-1 runs
-python3 tools/fm1_install.py build/glitch-2.0.2.fwsc   # install (asks first)
-```
-
-GL!TCH 2.0 answered `FM-1_966` (GR!MM's identity); from 2.0.2 on it answers `FM-1_986`. The installer needs `mido`
-and `python-rtmidi`. What was not tested (the official V15, an interrupted update, the
-screens and the sound by eye and ear) is listed in [docs/TEST-RESULTS-2.0.md](docs/TEST-RESULTS-2.0.md).
+Each release is installed on a real FM-1 over USB, from another firmware, left again and installed back, each step
+confirmed by the identity the unit answers (`python3 tools/fm1_install.py --info`; it needs `mido` and
+`python-rtmidi`): 3.0-beta on 2026-12-01 ([results](docs/TEST-RESULTS-3.0-beta.md)), 2.0 on 2026-11-15
+([results](docs/TEST-RESULTS-2.0.md)). Each file also lists what was not tested.
 
 ## The hub
 
@@ -131,7 +105,7 @@ screens and the sound by eye and ear) is listed in [docs/TEST-RESULTS-2.0.md](do
 `tools/gen_hub.py` makes the hub's data from the firmware source and copies the web build into it:
 
 ```bash
-python3 tools/gen_hub.py --version 2.0.2
+python3 tools/gen_hub.py --version 3.0
 ```
 
 - `hub/glitch-data.js` — the scales (`firmware/src/scale.c`), the factory sounds (`store.c`) and the sources.
@@ -153,7 +127,7 @@ A short deck about the project, in English: [docs/GLITCH-deck.pdf](docs/GLITCH-d
 
 ```
 glitch/
-├── firmware/            # the GPL-3.0 engine (firmware/src/: 4 tracks, 7 sources, sequencer, tape, space)
+├── firmware/            # the GPL-3.0 engine (firmware/src/: GR!MM's, with the glitch lane: seq.c, perform.c)
 ├── hub/                 # the GitHub Pages site: index.html, manual.html, glitch.css, land.js (the landscape),
 │                        #   glitch-data.js, audio/, screens/, emu/ (the emulator and the editor)
 ├── web/                 # the browser build: panel.js, worklet.js, editor, build_web.sh -> web/dist
@@ -170,6 +144,8 @@ glitch/
 - Based on **GR!MM** by [GRiMMBIENT](https://github.com/GRiMMBIENT/grimm), and through it on
   [Dinghy](https://github.com/zvenson/dinghy), [Felucca](https://github.com/hugelton/Felucca) and
   [SLOOP](https://github.com/isod89/sloop-fm1).
+- GR!MM's engines, sequencer, effects, themes and editor are its authors' work; GL!TCH's own part is listed in
+  [What is GR!MM's, what is GL!TCH's](#what-is-grmms-what-is-glitchs).
 - The look (the hub's and the FM-1's screen) is a glitched landscape: posterised bands of mint, teal and lemon torn
   to pink and violet, drawn by the same code on the unit (`firmware/src/ui.c`) and on the page (`hub/land.js`).
 - GPL-3.0. Third-party licences in [LICENSING.md](LICENSING.md). M-VAVE and FM-1 are trademarks of their owners;

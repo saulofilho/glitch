@@ -34,15 +34,15 @@ FS = 44100
 BOOT_MS = 6000                                 # the boot screen plays first; inputs land after it
 
 # the seven sources, in ENG_ order (voices.c: ENG_VA .. ENG_PHASE), each with the short code the unit shows
-# (ui.c: SRC_CODE) and GL!TCH's own words for it (README's engine table)
-SOURCES = [
-    ("VA", "CYBER-ANALOG", "Dual detuned saw/pulse with sub-osc and a resonant lowpass."),
-    ("FM", "NEON-FM", "Algorithmic carrier/modulator with a decay envelope and metallic feedback."),
-    ("SA", "CYBER LO-FI", "Neo-Tokyo acid rain, telemetry bursts, and your own WAV over USB."),
-    ("VO", "ANDROID CHOIR", "Three-band vowel formants (A, O, U, I) with a vocal vibrato."),
-    ("WH", "GRID WHEEL", "Tonewheel organ drones, from noir chapel to grid hum."),
-    ("PH", "METALLIC RESONATOR", "Karplus-Strong industrial pipe and cyber-cable resonance."),
-    ("PD", "PHASE", "Phase-distortion plates and glassy, glitching leads."),
+# (ui.c: SRC_CODE) and what it is
+SOURCES = [                                     # (GR!MM's engines, unchanged in GL!TCH: their own names, GR!MM's work)
+    ("VA", "VA", "Virtual analog: detuned saw, pulse or supersaw, a sub-oscillator, a resonant filter."),
+    ("FM", "FM", "Six-operator FM, 32 algorithms, feedback: bells, glass, metal."),
+    ("SA", "SAMPLE", "Four sample slots: GR!MM's factory samples, or your own WAV over USB."),
+    ("VO", "VOICE", "Vowel formants, or a choir of six real singers on every note."),
+    ("WH", "WHEEL", "A tonewheel organ: drawbars, percussion, click, drive, a rotary speaker."),
+    ("PH", "PHYS", "Physical models: strings, pipes, membranes, sympathetic strings."),
+    ("PD", "PHASE", "Phase distortion, as on a Casio CZ: two lines, ring, noise, envelopes."),
 ]
 
 
@@ -88,13 +88,13 @@ def ffmpeg():
         return None
 
 
-def host(name, events, end_ms, out):
+def host(name, events, end_ms, out, env=None):
     """run the host build with a script of (t_ms, "cmd") events and read its WAV back as (channels, raw 16-bit PCM).
     The script lines are host.c's: "T midi ST D1 D2", "T btn ID", "T enc ID STEPS", "T end" (see firmware/src/host.c)."""
     script = out / f"{name}.txt"
     script.write_text("".join(f"{t} {e}\n" for t, e in sorted(events, key=lambda x: x[0])) + f"{end_ms} end\n")
     subprocess.run([str(BIN), str(out / name), str(script)], check=True, capture_output=True,
-                   env=dict(os.environ, GRIMM_MASTER="1022", GRIMM_THEME="3"))
+                   env=dict(os.environ, GRIMM_MASTER="1022", GRIMM_THEME="3", **(env or {})))
     with wave.open(str(out / f"{name}.wav")) as w:
         return w.getnchannels(), w.readframes(w.getnframes())
 
@@ -140,20 +140,25 @@ def write_demo(raw, ch, dst_base, ff, fade_ms=600):
     return dst
 
 
+# the demo's glitch lane (GL!TCH 3.0): T1's steps (GRIMM_GL "T.STEP=BYTE": bits 0..3 the glitch, 4..7 the chance)
+DEMO_GL = "1.4=0xF1,1.7=0x73,1.8=0xF3,1.11=0xF2,1.12=0xB6,1.14=0x55,1.15=0xF5,1.16=0xF8"
+
+
 def render_demo(out, ff):
-    """A short teaser of the firmware's default voice: boot, then an arpeggiated minor chord (root, b3, 5, octave)
-    played over two bars via plain MIDI note events (no UI navigation needed — the default project has sounds on its
-    tracks). Writes hub/audio/demo.{mp3,wav}. Correct by construction; no factory-sound browsing to go stale."""
-    bpm, step = 96, 60000 // 96 // 2            # eighth notes at 96 BPM
-    notes = [45, 48, 52, 57, 60, 57, 52, 48, 45, 48, 52, 57, 60, 64, 60, 57]   # Am arpeggio, two bars
+    """GL!TCH's teaser: a pattern glitching itself. Boot, then PLAY with glitches written into T1's (empty) pattern
+    (STUT 16, REVERSE, STUT 32, CHOP, CRUSH, DROP, two of them by chance) while an arpeggiated minor chord is played
+    over four bars by plain MIDI note events, on the sequencer's tempo (120 BPM, eighths). Writes
+    hub/audio/demo.{mp3,wav}. Correct by construction; no factory-sound browsing to go stale."""
+    step = 250                                  # eighth notes at 120 BPM: two sequencer steps
+    notes = [45, 48, 52, 57, 60, 57, 52, 48, 45, 48, 52, 57, 60, 64, 60, 57] * 2   # Am arpeggio, four bars
     t0 = BOOT_MS + 800
-    ev = []
+    ev = [(t0 - 5, "btn 12")]                   # PLAY: the lane fires from step 1
     for i, n in enumerate(notes):
         on = t0 + i * step
         ev.append((on, f"midi 0x90 {n} 100"))
         ev.append((on + step - 10, f"midi 0x80 {n} 0"))
     end = t0 + len(notes) * step + 2200
-    ch, raw = host("demo", ev, end, out)
+    ch, raw = host("demo", ev, end, out, {"GRIMM_GL": DEMO_GL})
     dst = write_demo(cut(raw, ch, t0, end - 300), ch, HUB / "audio" / "demo", ff, fade_ms=900)
     return dst
 

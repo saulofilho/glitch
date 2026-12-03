@@ -48,11 +48,17 @@ SCREENS = {
     "home-glitch": ([(B, f"enc 6 {PAD}"), (B + 200, "btn 12")] + CHORD, B + 2000,
                     {"GRIMM_GL": ",".join(f"1.{k}=0xF5" for k in range(1, 17))}),   # (HOME while the lane's CRUSH fires: torn)
     "save": ([(B, "btn 9")], B + 1500),
+    "save-generate": ([(B, "btn 9"), (B + 200, "btn 9"), (B + 400, "btn 9")], B + 1500),
+    "levels": ([(B, f"enc 6 {PAD}"), (B + 200, "btn 8"), (B + 400, "btn 8"), (B + 600, "btn 8")] + CHORD, B + 2000),
+    "drive": ([(B, "btn 2")] + [(B + 200 * k, "btn 2") for k in range(1, 6)] + CHORD, B + 2000),
     "song": ([(B, "btn 7")], B + 1500),
     "tape": ([(B, "btn 2")] + CHORD, B + 2000),
     "perform": ([(B, "down 2"), (B + 2400, "up 2")], B + 1500),            # (FX held: PERFORM)
     "system": ([(B, "down 8"), (B + 1500, "up 8")], B + 2200),             # (HOME held: SYSTEM)
     "system2": ([(B, "down 8"), (B + 1500, "up 8"), (B + 1800, "btn 8")], B + 2600),
+    **{f"theme-{n}-{w}": (ev, at, {"GRIMM_THEME": str(t)}) for t, n in ((0, "eye"), (1, "brutal"), (2, "minimal"))
+       for w, (ev, at) in (("home", ([(B, f"enc 6 {PAD}")] + CHORD, B + 2000)),
+                           ("levels", ([(B, f"enc 6 {PAD}"), (B + 200, "btn 8"), (B + 400, "btn 8"), (B + 600, "btn 8")] + CHORD, B + 2000)))},
     "system3": ([(B, "down 8"), (B + 1500, "up 8"), (B + 1800, "btn 8"), (B + 2100, "btn 8")], B + 2900),
 }
 
@@ -64,7 +70,7 @@ def shoot(name):
     ev = sorted([e for e in ev if e[0] < at + 300] + [(at, "probe")], key=lambda x: x[0])
     script.write_text("".join(f"{t} {e}\n" for t, e in ev) + f"{at + 300} end\n")
     r = subprocess.run([str(BIN), str(OUT / name), str(script), "4"], check=True, capture_output=True, text=True,
-                       env=dict(os.environ, GRIMM_THEME="3", **env))   # (GL!TCH's theme, GLITCH: host mode's default is GR!MM's EYE)
+                       env=dict(os.environ, **{"GRIMM_THEME": "3", **env}))   # (GL!TCH's theme, GLITCH: host mode's default is GR!MM's EYE)
     page = r.stdout.split(" ui page ")[1].split()[0] if " ui page " in r.stdout else "?"
     im = Image.open(OUT / f"{name}-{at // 250:05d}.ppm").convert("RGB")
     for p in OUT.glob(f"{name}-*.ppm"):

@@ -19,6 +19,9 @@ identity (sounds, scales, hub) and releases.
   a glitch fires.
 - **The editor** sets a step's GLITCH and GLITCH CHANCE, marks it G in the grid, reads and sends a slot's glitches with
   its patterns (new objects 12–15), keeps them in pattern files (`"gl"`, ignored by GR!MM's editor) and in BACKUP.
+- **The words, honest about GR!MM:** the manual is GR!MM 3.0's with GL!TCH's part marked; the README, hub,
+  `fmhub.json` and deck say GL!TCH is GR!MM 3.0 plus the glitch lane, and that the factory sounds are GR!MM's under
+  new names. The hub's *Hear it* is a pattern glitching itself; the first-steps guide has a glitch step.
 
 ## Unreleased
 

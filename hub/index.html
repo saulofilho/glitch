@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="GL!TCH: a neon-noir groovebox firmware for the M-VAVE FM-1. Seven sources, sixteen scales, forty-four factory sounds. Boot the emulator in your browser, or install it on the unit.">
+<meta name="description" content="GL!TCH: GR!MM 3.0 for the M-VAVE FM-1 with a glitch lane: any step of any track can stutter, reverse, crush or drop out the output, by chance. Boot the emulator in your browser, or install it on the FM-1.">
 <title>GL!TCH — groovebox firmware for the FM-1</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GL!TCH">
 <meta property="og:title" content="GL!TCH: neon-noir groovebox firmware for the M-VAVE FM-1">
-<meta property="og:description" content="Seven sources, sixteen scales, forty-four factory sounds. Boot the web emulator, flash the unit. GPL-3.0.">
+<meta property="og:description" content="GR!MM 3.0 with a glitch lane: the sequence glitches itself, by chance. Boot the web emulator, or install it on the FM-1.">
 <meta property="og:image" content="https://saulofilho.github.io/glitch/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
     <a class="logo" href="./"><b>GL!</b><span>GL!TCH<br>FM-1 FIRMWARE</span></a>
     <div class="links">
       <a href="#sources">Sources</a><a href="#unit">On the unit</a><a href="#scales">Scales</a><a href="#sounds">Sounds</a>
-      <a href="#install">Install</a><a href="guide.html">First steps</a><a href="manual.html">Manual</a>
+      <a href="#lane">Glitch lane</a><a href="#install">Install</a><a href="guide.html">First steps</a><a href="manual.html">Manual</a>
     </div>
   </nav>
 
@@ -44,10 +44,12 @@
   <header class="hero">
     <h1 class="title glitch" data-text="GL!TCH."><span>GL!TCH</span><i>.</i></h1>
     <div class="pitch">
-      <p class="label"><i class="dot"></i>Neon noir, torn at the edges.</p>
-      <p class="say">Four tracks.<br>Seven sources.<br>One small machine.</p>
-      <p>GL!TCH turns the M-VAVE FM-1 into a groovebox for dystopian sci-fi: a Blade Runner factory bank, six cyber
-        scales, a 64-step sequencer, tape and megacity space.</p>
+      <p class="label"><i class="dot"></i>The sequence glitches itself.</p>
+      <p class="say">Any step.<br>Eight glitches.<br>Its own chance.</p>
+      <p>GL!TCH is <a href="https://github.com/GRiMMBIENT/grimm">GR!MM</a> 3.0 for the M-VAVE FM-1 with one thing of its
+        own: <b>the glitch lane</b>. Any step of any track can stutter, reverse, crush, chop or drop out the whole output,
+        by chance, differently every bar. Around it, GR!MM's four tracks, seven sources and effects, its factory sounds
+        under neon-noir names, and a landscape that tears with the sound.</p>
       <p>It runs in your browser too: the emulator is the firmware itself, compiled to WebAssembly.</p>
       <div class="ctas">
         <a class="btn" href="emu/">Boot the emulator <span>&#8599;</span></a>
@@ -59,8 +61,24 @@
     </div>
   </header>
 
+  <section id="lane">
+    <div class="head"><p class="num">00 / The glitch lane</p><h2>Glitches written into the sequence.</h2><p class="note">GL!TCH's own part: SEQ &rsaquo; GRID &rsaquo; GLITCH</p></div>
+    <div class="shots">
+      <figure><img src="screens/glitch.png" alt="The GLITCH page: the grid with pink corners on the steps that carry a glitch, the step's glitch CHOP at 62 %" loading="lazy"><figcaption>SEQ / GLITCH</figcaption></figure>
+      <figure><img src="screens/home-glitch.png" alt="HOME torn hard while a glitch sounds" loading="lazy"><figcaption>HOME, A GLITCH SOUNDING</figcaption></figure>
+    </div>
+    <dl class="moves">
+      <dt>STUT 16 &middot; STUT 32</dt><dd>The last sixteenth (thirty-second) repeated.</dd>
+      <dt>REVERSE &middot; TAPE STOP</dt><dd>The last beat backwards; the output slowing to a stop.</dd>
+      <dt>CRUSH &middot; CHOP</dt><dd>Sample rate and bits down; the output gated in 1/32s.</dd>
+      <dt>THROW &middot; DROP</dt><dd>Reverb and delay sends full; a low-pass closing fast.</dd>
+      <dt>Hold SEQ + G4 / A4</dt><dd>SCATTER glitches over a pattern; UNGLITCH clears them. Undo with EDIT + OCT&minus;.</dd>
+    </dl>
+    <p class="minor">Each glitch hits the whole output for its step's length. Saved with projects and slots, set from the editor too. <b>Hear it</b>, above, is a pattern glitching itself.</p>
+  </section>
+
   <section id="sources">
-    <div class="head"><p class="num">01 / The sources</p><h2>Seven ways to make a sound.</h2><p class="note" id="n-src">7 engines, any of them on any track</p></div>
+    <div class="head"><p class="num">01 / The sources</p><h2>Seven ways to make a sound.</h2><p class="note" id="n-src">GR!MM's 7 engines, any of them on any track</p></div>
     <div class="cards" id="src-cards"></div>
   </section>
 
@@ -84,7 +102,7 @@
   </section>
 
   <section id="sounds">
-    <div class="head"><p class="num">04 / Factory sounds</p><h2>A bank for the megacity.</h2><p class="note" id="n-snd">44 sounds, by category</p></div>
+    <div class="head"><p class="num">04 / Factory sounds</p><h2>GR!MM's bank, renamed for the megacity.</h2><p class="note" id="n-snd">44 sounds, by category</p></div>
     <div class="cats" id="cats"></div>
   </section>
 
@@ -92,8 +110,8 @@
     <div>
       <div class="head"><p class="num">05 / Install</p><h2>On your FM-1, in a minute.</h2></div>
       <ol class="steps">
-        <li><p>Build the package: <code>./build.sh --release 2.0.2</code> &rarr; <code>build/glitch-2.0.2.fwsc</code> (JieLi toolchain: <code>tools/get_toolchain.sh</code>).</p></li>
-        <li><p>Connect the FM-1 over USB and flash it: <code>python3 tools/fm1_install.py build/glitch-2.0.2.fwsc</code>.</p></li>
+        <li><p>Build the package: <code>./build.sh --release 3.0</code> &rarr; <code>build/glitch-3.0.fwsc</code> (JieLi toolchain: <code>tools/get_toolchain.sh</code>).</p></li>
+        <li><p>Connect the FM-1 over USB and flash it: <code>python3 tools/fm1_install.py build/glitch-3.0.fwsc</code>.</p></li>
         <li><p>The boot screen reads <b>GL!TCH</b>. Colour 1 is pink; SYSTEM has lemon, teal and violet. Unofficial firmware: install at your own risk.</p></li>
       </ol>
     </div>
@@ -104,7 +122,7 @@
         <dt>EDIT &rsaquo; SOURCE</dt><dd>Pick the engine and turn its four knobs.</dd>
         <dt>SEL &rsaquo; SCALE</dt><dd>Snap the keys to a scale; hold SEL for one-key chords.</dd>
         <dt>Hold FX + a black key</dt><dd>GENERATE: the track plays itself, in the scale.</dd>
-        <dt>FX &rsaquo; SPACE</dt><dd>The megacity reverb, up to an endless freeze.</dd>
+        <dt>SEQ &rsaquo; GLITCH</dt><dd>Give a step a glitch and its chance; hold SEQ + G4 to scatter them.</dd>
         <dt>Hold SAVE + white keys</dt><dd>Recall or store slots A&ndash;D, on the bar.</dd>
       </dl>
       <p class="minor"><a href="guide.html">First steps: your first song &#8599;</a> &nbsp; <a href="manual.html">The whole manual &#8599;</a></p>

@@ -89,6 +89,19 @@ Press **PLAY**: four chords, looping over 16 steps.
    **EDIT + OCT−**.
 4. On a step you like less, turn **KNOB 2** (CHANCE) down: it plays only sometimes, so the line keeps changing.
 
+### Make it glitch
+
+This is GL!TCH's own part: glitches written into the steps.
+
+1. Still on **T2**, tap **SEQ** until the header says **GLITCH** (GRID → GLITCH).
+2. **SELECT** to step 5. Turn **KNOB 1** to **STUT 16**: when step 5 plays, the whole output stutters for that step.
+   Try **REVERSE**, **CHOP** or **DROP**.
+3. Turn **KNOB 2** (CHANCE) down to about 50 %: now it stutters some bars and not others.
+4. **Hold SEQ + G4** (SCATTER): a few more steps get a random glitch. Too much? **Hold SEQ + A4** (UNGLITCH) clears them,
+   or **EDIT + OCT−** undoes the last. The steps with a glitch have a pink corner in the grid.
+
+![The GLITCH page](screens/glitch.png)
+
 ### T3 — a choir that plays by itself
 
 1. **ALGORITHM** to **T3**. **PRESETS** to **MEGACITY CHOIR**.

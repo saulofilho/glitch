@@ -1,6 +1,6 @@
 # Plan: GL!TCH 3.0 — the glitch lane
 
-Status: **Phases 1–3 built** (on `main`; Phase 1 2026-11-30, Phases 2 and 3 2026-12-03); Phase 4 not started. Written 2026-11-30 after the FM-1 Firmware Hub feedback on 2.0.2:
+Status: **Phases 1–3 built, Phase 4's words written** (on `main`; Phase 1 2026-11-30, Phases 2 and 3 2026-12-03, Phase 4 2026-12-03); the 3.0 release and its test on the FM-1 still to do. Written 2026-11-30 after the FM-1 Firmware Hub feedback on 2.0.2:
 *"It is just Grimm with some slight changes, Grimm is better."*
 
 ## Why
@@ -136,6 +136,20 @@ Building 3.0 on 2.0.2 would leave GL!TCH a version behind for good. The plan reb
   UNGLITCH, undone; the landscape torn frame by frame while one fires, whole after STOP); `web/test_web.mjs` (objects
   12–15, SCATTER / UNGLITCH on the virtual FM-1 read through object 9, the pattern file, the page's wiring).
 - **Screens:** `docs/screens/glitch.png` (the page), `docs/screens/home-glitch.png` (HOME torn).
+
+## Phase 4, as written
+
+- **The manual** is GR!MM 3.0's (its 3.0 features had not reached GL!TCH's 2.0 manual), with GL!TCH's part put back
+  and said as GL!TCH's: the lane (the GLITCH page, the eight glitches, SCATTER / UNGLITCH, combos), THEME GLITCH, the
+  bank's names, the scales, the colours, the links. A first section says which is which.
+- **Checked, and corrected:** the 44 factory sounds have GR!MM's values exactly; only their names are GL!TCH's. The
+  README, hub, `fmhub.json` and deck no longer call them "re-voiced" or "Blade Runner sounds", and the sources go by
+  GR!MM's names (VA, FM, SAMPLE …) instead of "Cyber-Analog", "Neon-FM".
+- **README:** what GL!TCH is in one paragraph (GR!MM 3.0 plus the lane), the lane's screens, and a table of what is
+  GR!MM's and what GL!TCH adds, in place of the old "GR!MM → GL!TCH" table.
+- **First steps:** a "Make it glitch" step. **Hub:** a section 00, the glitch lane; *Hear it* is now a pattern
+  glitching itself (`tools/gen_hub.py DEMO_GL`). **Deck:** a lane slide, the rest honest about GR!MM.
+- **Screens added:** LEVELS, DRIVE, SAVE › GENERATE and HOME / LEVELS in EYE, BRUTAL and MINIMAL (the manual's).
 
 ## Phases (each one approved before it starts)
 
