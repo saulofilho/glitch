@@ -8,9 +8,10 @@ can carry a glitch — STUT 16, STUT 32, REVERSE, TAPE STOP, CRUSH, CHOP, THROW,
 the step plays the whole output stutters, reverses, crushes or drops out for the step's length, differently every bar.
 Around it: neon-noir names for GR!MM's factory sounds, four scales of its own, and the GLITCH theme, a landscape that tears with the sound.
 
-> **Version 3.0, in this repository** (the glitch lane; on GR!MM 3.0). The FM-1 Firmware Hub still has
-> [2.0.2](https://thefirmwarehub.com/firmware/glitch/) until 3.0 is released and tested on a unit
-> ([3.0-beta's test](docs/TEST-RESULTS-3.0-beta.md): installed, left, installed back). Unofficial firmware, not made or
+> **Version 3.0** (the glitch lane; on GR!MM 3.0), tested on a real FM-1 ([3.0](docs/TEST-RESULTS-3.0.md),
+> [3.0-beta](docs/TEST-RESULTS-3.0-beta.md): installed, left, installed back). Its package is on the
+> [releases page](https://github.com/saulofilho/glitch/releases); the FM-1 Firmware Hub shows
+> [2.0.2](https://thefirmwarehub.com/firmware/glitch/) until its page is updated. Unofficial firmware, not made or
 > endorsed by M-VAVE: install at your own risk. Identity `FM-1_986`; the newer FM-1s' flash chip is supported.
 
 **[Install it from the FM-1 Firmware Hub](https://thefirmwarehub.com/firmware/glitch/)** (in the browser, over USB) ·

@@ -3,7 +3,10 @@
 All notable changes to GL!TCH are noted here. The firmware engine follows GR!MM; this file tracks GL!TCH's own
 identity (sounds, scales, hub) and releases.
 
-## [3.0-beta] — unreleased
+## [3.0] — 2026-12-03
+
+Tested on a real FM-1 ([docs/TEST-RESULTS-3.0.md](docs/TEST-RESULTS-3.0.md); 3.0-beta: installed, left, installed back).
+
 
 - **On GR!MM 3.0** (was 2.0.2): its themes, the LEVELS page, DRIVE as a send, CLICK, a scale per track (MODE SOLO),
   GENERATE saved with the project, song mode that keeps tracks running.
